@@ -1,7 +1,7 @@
 <?php
 // admin/products.php - إدارة المنتجات
 session_start();
-require_once '../config/database.php';
+require_once __DIR__ . '/../../app/config/database.php';
 verifyCsrf();
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['user_type'] ?? '') !== 'admin') {
@@ -22,16 +22,16 @@ function saveProductImage(array $file, string $uploadDir): ?string {
         return null;
     }
     if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > 5 * 1024 * 1024) {
-        throw new RuntimeException('الصورة غير صالحة أو أكبر من 5MB.');
+        throw new RuntimeException('The image is invalid or larger than 5 MB.');
     }
     $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
     if (!isset($allowed[$mime])) {
-        throw new RuntimeException('الصيغ المسموحة: JPG وPNG وWEBP.');
+        throw new RuntimeException('Allowed image formats are JPG, PNG, and WEBP.');
     }
     $filename = bin2hex(random_bytes(12)) . '.' . $allowed[$mime];
     if (!move_uploaded_file($file['tmp_name'], $uploadDir . $filename)) {
-        throw new RuntimeException('تعذر حفظ الصورة.');
+        throw new RuntimeException('Unable to save the image.');
     }
     return $filename;
 }
@@ -46,7 +46,7 @@ try {
             $price = (float) ($_POST['price'] ?? 0);
             $quantity = max(0, intval($_POST['quantity'] ?? 0));
             if ($name === '' || $price < 0) {
-                throw new RuntimeException('اسم المنتج والسعر مطلوبان.');
+                throw new RuntimeException('A product name and valid price are required.');
             }
             $image = saveProductImage($_FILES['image'] ?? [], $uploadDir);
             if ($id > 0) {
@@ -79,7 +79,17 @@ try {
         }
     }
 } catch (Throwable $e) {
-    $error = $e->getMessage();
+    $error = userFacingError(
+        $e,
+        'Admin product operation failed',
+        [
+            'The image is invalid or larger than 5 MB.',
+            'Allowed image formats are JPG, PNG, and WEBP.',
+            'Unable to save the image.',
+            'A product name and valid price are required.',
+        ],
+        'Unable to save the changes. Check the form and try again.'
+    );
 }
 
 $editProduct = null;

@@ -1,7 +1,3 @@
--- إنشاء قاعدة البيانات
-CREATE DATABASE IF NOT EXISTS ecommerce_ai CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE ecommerce_ai;
-
 -- جدول المستخدمين
 CREATE TABLE IF NOT EXISTS users (
     user_id INT AUTO_INCREMENT PRIMARY KEY,

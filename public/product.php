@@ -1,18 +1,22 @@
 <?php
 // product.php - عرض تفاصيل المنتج
 session_start();
-require_once 'config/database.php';
-require_once 'api/gemini.php';
+require_once __DIR__ . '/../app/config/database.php';
+require_once __DIR__ . '/../app/services/gemini.php';
 verifyCsrf();
 
-$conn = getConnection();
-$product_id = isset($_GET['id']) ? intval($_GET['id']) : 0;
+$product_id = filter_var(
+    $_GET['id'] ?? null,
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 1]]
+);
 
-if ($product_id <= 0) {
+if ($product_id === false) {
     header('Location: index.php');
     exit;
 }
 
+$conn = getConnection();
 // جلب المنتج
 $stmt = $conn->prepare("SELECT * FROM products WHERE product_id = ?");
 $stmt->execute([$product_id]);
@@ -24,23 +28,23 @@ if (!$product) {
 }
 
 // معالجة إضافة تقييم جديد
-$sentiment_result = '';
+$review_error = '';
+$review_success = ($_GET['reviewed'] ?? '') === '1';
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_review'])) {
-    $rating = max(1, min(5, intval($_POST['rating'])));
-    $comment = trim($_POST['comment']);
-    $user_id = $_SESSION['user_id'] ?? 1; // مؤقتاً نستخدم المستخدم 1
-    
-    if (!empty($comment)) {
+    $rating = filter_var($_POST['rating'] ?? null, FILTER_VALIDATE_INT);
+    $comment = trim(is_string($_POST['comment'] ?? null) ? $_POST['comment'] : '');
+    if ($rating === false || $rating < 1 || $rating > 5 || $comment === '') {
+        http_response_code(422);
+        $review_error = 'Enter a rating from 1 to 5 and a valid comment.';
+    } else {
+        $user_id = $_SESSION['user_id'] ?? 1; // مؤقتاً نستخدم المستخدم 1
         // تحليل المشاعر باستخدام Gemini
         $sentiment = analyzeSentiment($comment);
         
         $stmt = $conn->prepare("INSERT INTO reviews (user_id, product_id, rating, comment, sentiment) VALUES (?, ?, ?, ?, ?)");
         $stmt->execute([$user_id, $product_id, $rating, $comment, $sentiment]);
         
-        $sentiment_result = "تم إضافة تقييمك. المشاعر: " . $sentiment;
-        
-        // إعادة تحميل الصفحة لعرض التقييم الجديد
-        header("Location: product.php?id=$product_id");
+        header("Location: product.php?id=$product_id&reviewed=1");
         exit;
     }
 }
@@ -132,8 +136,8 @@ $relatedProducts = $stmt->fetchAll();
             <div class="col-md-8">
                 <h3>التقييمات <span class="badge bg-secondary"><?= $reviewCount ?></span></h3>
                 
-                <?php if (isset($sentiment_result) && !empty($sentiment_result)): ?>
-                    <div class="alert alert-success"><?= $sentiment_result ?></div>
+                <?php if ($review_success): ?>
+                    <div class="alert alert-success">تمت إضافة تقييمك بنجاح.</div>
                 <?php endif; ?>
                 
                 <?php if (count($reviews) > 0): ?>
@@ -172,6 +176,9 @@ $relatedProducts = $stmt->fetchAll();
                 <div class="card mt-4">
                     <div class="card-body">
                         <h4>✍️ أضف تقييمك</h4>
+                        <?php if ($review_error): ?>
+                            <div class="alert alert-danger"><?= htmlspecialchars($review_error, ENT_QUOTES, 'UTF-8') ?></div>
+                        <?php endif; ?>
                         <form method="POST">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
                             <div class="mb-3">
@@ -230,18 +237,28 @@ $relatedProducts = $stmt->fetchAll();
         function improveDescription(productId) {
             const div = document.getElementById('improvedDescription');
             div.classList.remove('d-none');
-            div.innerHTML = '⏳ جاري تحسين الوصف باستخدام الذكاء الاصطناعي...';
+            div.textContent = '⏳ جاري تحسين الوصف باستخدام الذكاء الاصطناعي...';
             
             fetch(`api/improve_description.php?product_id=${productId}`)
-                .then(response => response.json())
+                .then(async response => {
+                    const data = await response.json().catch(() => null);
+                    if (!response.ok || !data || data.error) {
+                        throw new Error(data?.error || 'Description improvement is currently unavailable. Please try again later.');
+                    }
+                    if (typeof data.description !== 'string' || !data.description.trim()) {
+                        throw new Error('The service returned an invalid description. Please try again later.');
+                    }
+                    return data;
+                })
                 .then(data => {
-                    if (data.error) throw new Error(data.error);
                     div.textContent = data.description;
                     div.classList.remove('alert-info', 'alert-danger');
                     div.classList.add('alert-success');
                 })
                 .catch(error => {
-                    div.textContent = error.message;
+                    div.textContent = error instanceof TypeError
+                        ? 'Unable to connect to the service. Please try again later.'
+                        : (error.message || 'Description improvement is currently unavailable. Please try again later.');
                     div.classList.remove('alert-info');
                     div.classList.add('alert-danger');
                 });

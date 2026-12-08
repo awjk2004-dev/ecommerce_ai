@@ -1,6 +1,31 @@
 <?php
 // config/database.php
-$envFile = dirname(__DIR__) . '/.env';
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+set_exception_handler(static function (Throwable $error): void {
+    error_log('Unhandled application exception: ' . $error);
+    if (headers_sent()) {
+        return;
+    }
+
+    http_response_code(500);
+    $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    if (str_starts_with($requestPath, '/api/')) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(
+            ['error' => 'An unexpected error occurred. Please try again later.'],
+            JSON_UNESCAPED_UNICODE
+        );
+        return;
+    }
+
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html lang="en"><meta charset="utf-8">'
+        . '<title>Request failed</title><main><h1>Unable to complete the request</h1>'
+        . '<p>An unexpected error occurred. Please try again later.</p></main></html>';
+});
+
+$envFile = dirname(__DIR__, 2) . '/.env';
 if (is_file($envFile)) {
     foreach (file($envFile, FILE_IGNORE_NEW_LINES) as $line) {
         $line = trim($line);
@@ -35,7 +60,17 @@ define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
 define('DB_NAME', getenv('DB_NAME') !== false ? getenv('DB_NAME') : 'ecommerce_ai');
 define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') !== false ? getenv('GEMINI_API_KEY') : '');
 define('STRIPE_SECRET_KEY', getenv('STRIPE_SECRET_KEY') !== false ? getenv('STRIPE_SECRET_KEY') : '');
+define('APP_BASE_URL', rtrim(getenv('APP_BASE_URL') !== false ? getenv('APP_BASE_URL') : '', '/'));
 define('APP_ENV', getenv('APP_ENV') !== false ? getenv('APP_ENV') : 'production');
+
+function userFacingError(Throwable $error, string $context, array $expectedMessages, string $fallback): string {
+    if (!($error instanceof PDOException) && in_array($error->getMessage(), $expectedMessages, true)) {
+        return $error->getMessage();
+    }
+
+    error_log($context . ': ' . $error);
+    return $fallback;
+}
 
 function csrfToken() {
     if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -52,7 +87,7 @@ function verifyCsrf() {
     $requestToken = $_POST['csrf_token'] ?? '';
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && (empty($sessionToken) || empty($requestToken) || !hash_equals($sessionToken, $requestToken))) {
         http_response_code(403);
-        exit('انتهت صلاحية النموذج. أعد تحميل الصفحة وحاول مرة أخرى.');
+        exit('Your session expired or this request could not be verified. Reload the page and try again.');
     }
 }
 
@@ -71,7 +106,12 @@ function productImageUrl($image, $productId = 0) {
 }
 
 function productImageFallback($image, $productId = 0) {
-    if ($image && is_file(dirname(__DIR__) . '/assets/uploads/' . basename($image))) {
+    $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? dirname(__DIR__, 2) . '/public';
+    $uploadPath = rtrim($documentRoot, DIRECTORY_SEPARATOR)
+        . DIRECTORY_SEPARATOR . 'assets'
+        . DIRECTORY_SEPARATOR . 'uploads'
+        . DIRECTORY_SEPARATOR;
+    if ($image && is_file($uploadPath . basename($image))) {
         return 'assets/uploads/' . rawurlencode(basename($image));
     }
     $fallbacks = [1 => 'galaxy.jpg', 2 => 'iphone.jpg', 3 => 'watch.jpg', 4 => 'headphone.jpg', 5 => 'laptop.jpg', 6 => 'tablet.jpg', 7 => 'camera.jpg', 8 => 'airpods.jpg'];
@@ -88,8 +128,10 @@ function getConnection() {
         );
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         return $pdo;
-    } catch(PDOException $e) {
-        die("فشل الاتصال: " . $e->getMessage());
+    } catch (PDOException $e) {
+        error_log('Database connection failed: ' . $e->getMessage());
+        http_response_code(500);
+        exit('Unable to connect to the database. Please try again later.');
     }
 }
 ?>

@@ -1,5 +1,5 @@
 <?php
-// api/gemini.php
+// Gemini integration service.
 // دالة للتواصل مع Gemini API
 
 require_once __DIR__ . '/../config/database.php';
@@ -12,9 +12,12 @@ require_once __DIR__ . '/../config/database.php';
 function callGemini($prompt) {
     $apiKey = GEMINI_API_KEY;
     
-    // التحقق من وجود المفتاح
     if (empty($apiKey)) {
-        return "⚠️ يرجى إضافة مفتاح Gemini API في ملف config/database.php";
+        return 'AI features are currently unavailable.';
+    }
+    if (!function_exists('curl_init')) {
+        error_log('Gemini request unavailable: PHP cURL extension is missing.');
+        return 'AI features are currently unavailable.';
     }
     
     $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=" . rawurlencode($apiKey);
@@ -35,7 +38,7 @@ function callGemini($prompt) {
     
     $payload = json_encode($data, JSON_UNESCAPED_UNICODE);
     if ($payload === false) {
-        return '⚠️ تعذر تجهيز طلب الذكاء الاصطناعي.';
+        return 'Unable to prepare the AI request.';
     }
 
     $response = false;
@@ -66,9 +69,11 @@ function callGemini($prompt) {
     
     if ($error || $response === false) {
         if (strpos($error, 'timed out') !== false || strpos($error, 'Timeout') !== false) {
-            return '⚠️ خدمة Gemini تأخرت في الرد. أعد المحاولة بعد لحظات.';
+            error_log('Gemini API request timed out.');
+            return 'The AI service timed out. Please try again later.';
         }
-        return '⚠️ تعذر الاتصال بخدمة Gemini حاليًا.';
+        error_log('Gemini API transport request failed.');
+        return 'Unable to connect to the AI service. Please try again later.';
     }
     
     if ($httpCode >= 200 && $httpCode < 300) {
@@ -76,15 +81,15 @@ function callGemini($prompt) {
         if (isset($result['candidates'][0]['content']['parts'][0]['text'])) {
             return $result['candidates'][0]['content']['parts'][0]['text'];
         } else {
-            return "⚠️ رد Gemini غير متوقع.";
+            error_log('Gemini API returned an unexpected response.');
+            return 'The AI service returned an unexpected response.';
         }
     } else {
-        $result = json_decode($response, true);
-        $message = $result['error']['message'] ?? 'تعذر الاتصال بخدمة Gemini';
         if ($httpCode === 429) {
-            return '⚠️ تم الوصول إلى الحد المجاني لـ Gemini مؤقتًا. انتظر قليلًا ثم أعد المحاولة أو فعّل الفوترة في Google AI Studio.';
+            return 'The AI service is temporarily rate-limited. Please try again later.';
         }
-        return "⚠️ Gemini رفض الطلب (HTTP $httpCode): " . $message;
+        error_log('Gemini API returned HTTP ' . $httpCode . '.');
+        return 'AI features are currently unavailable. Please try again later.';
     }
 }
 

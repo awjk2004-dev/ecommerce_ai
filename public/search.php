@@ -1,76 +1,63 @@
 <?php
 // search.php - البحث عن المنتجات
 session_start();
-require_once 'config/database.php';
-require_once 'api/gemini.php';
+require_once __DIR__ . '/../app/config/database.php';
+require_once __DIR__ . '/../app/services/gemini.php';
 
 $conn = getConnection();
-$query = isset($_GET['q']) ? trim($_GET['q']) : '';
+$rawQuery = $_GET['q'] ?? '';
+$query = trim(is_string($rawQuery) ? $rawQuery : '');
 
 $products = [];
 $suggestions = '';
 $geminiUsed = false;
+$searchNotice = '';
 
 if (!empty($query)) {
-    // البحث باستخدام FULLTEXT (البحث الذكي)
-    try {
-        // أولاً نحاول البحث باستخدام LIKE العادي
-        $stmt = $conn->prepare("SELECT * FROM products WHERE product_name LIKE ? OR description LIKE ?");
-        $searchTerm = "%$query%";
-        $stmt->execute([$searchTerm, $searchTerm]);
-        $products = $stmt->fetchAll();
-        
-        // إذا كانت النتائج قليلة، نستخدم Gemini لتحسين البحث
-        if (count($products) < 3) {
-            $suggestions = suggestSearchKeywords($query);
-            $geminiUsed = true;
-            
-            // البحث باستخدام الكلمات المقترحة من Gemini
-            $keywords = explode(',', $suggestions);
+    $stmt = $conn->prepare("SELECT * FROM products WHERE product_name LIKE ? OR description LIKE ?");
+    $searchTerm = "%$query%";
+    $stmt->execute([$searchTerm, $searchTerm]);
+    $products = $stmt->fetchAll();
+
+    if (count($products) < 3) {
+        $suggestions = suggestSearchKeywords($query);
+        if (
+            str_starts_with($suggestions, 'AI features')
+            || str_starts_with($suggestions, 'Unable to')
+            || str_starts_with($suggestions, 'The AI service')
+        ) {
+            $suggestions = '';
+            $searchNotice = 'AI-assisted search is unavailable. Showing exact search matches instead.';
+        } else {
+            $geminiUsed = $suggestions !== '';
             $newProducts = [];
-            foreach ($keywords as $keyword) {
+            foreach (explode(',', $suggestions) as $keyword) {
                 $keyword = trim($keyword);
-                if (!empty($keyword)) {
-                    $stmt = $conn->prepare("SELECT * FROM products WHERE product_name LIKE ? OR description LIKE ?");
-                    $term = "%$keyword%";
-                    $stmt->execute([$term, $term]);
-                    $results = $stmt->fetchAll();
-                    foreach ($results as $result) {
-                        // تجنب التكرار
-                        $exists = false;
-                        foreach ($newProducts as $np) {
-                            if ($np['product_id'] == $result['product_id']) {
-                                $exists = true;
-                                break;
-                            }
-                        }
-                        if (!$exists) {
-                            $newProducts[] = $result;
-                        }
-                    }
+                if ($keyword === '') {
+                    continue;
+                }
+
+                $stmt = $conn->prepare("SELECT * FROM products WHERE product_name LIKE ? OR description LIKE ?");
+                $term = "%$keyword%";
+                $stmt->execute([$term, $term]);
+                foreach ($stmt->fetchAll() as $result) {
+                    $newProducts[$result['product_id']] = $result;
                 }
             }
-            
-            // دمج النتائج مع إزالة التكرار
-            foreach ($newProducts as $np) {
+
+            foreach ($newProducts as $result) {
                 $exists = false;
-                foreach ($products as $p) {
-                    if ($p['product_id'] == $np['product_id']) {
+                foreach ($products as $product) {
+                    if ($product['product_id'] == $result['product_id']) {
                         $exists = true;
                         break;
                     }
                 }
                 if (!$exists) {
-                    $products[] = $np;
+                    $products[] = $result;
                 }
             }
         }
-    } catch (Exception $e) {
-        // إذا فشل البحث، نستخدم الطريقة العادية
-        $stmt = $conn->prepare("SELECT * FROM products WHERE product_name LIKE ?");
-        $searchTerm = "%$query%";
-        $stmt->execute([$searchTerm]);
-        $products = $stmt->fetchAll();
     }
 }
 ?>
@@ -98,6 +85,9 @@ if (!empty($query)) {
             <div class="alert alert-info">
                 <strong>اقتراحات البحث:</strong> <?= htmlspecialchars($suggestions) ?>
             </div>
+        <?php endif; ?>
+        <?php if ($searchNotice): ?>
+            <div class="alert alert-warning"><?= htmlspecialchars($searchNotice, ENT_QUOTES, 'UTF-8') ?></div>
         <?php endif; ?>
 
         <div class="row mt-4">

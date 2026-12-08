@@ -1,12 +1,22 @@
 <?php
 // checkout.php - Stripe Checkout
 session_start();
-require_once 'config/database.php';
+require_once __DIR__ . '/../app/config/database.php';
 if (!isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 if (empty($_SESSION['cart'])) { header('Location: cart.php'); exit; }
 if (empty(STRIPE_SECRET_KEY)) {
     http_response_code(503);
-    exit('بوابة الدفع غير مفعلة. أضف STRIPE_SECRET_KEY ثم أعد تشغيل Apache.');
+    exit('Online payments are currently unavailable. Please try again later.');
+}
+if (APP_BASE_URL === '') {
+    error_log('Stripe checkout unavailable: APP_BASE_URL is not configured.');
+    http_response_code(503);
+    exit('Online payments are not configured. Please try again later.');
+}
+if (!function_exists('curl_init')) {
+    error_log('Stripe checkout unavailable: PHP cURL extension is missing.');
+    http_response_code(503);
+    exit('Online payments are currently unavailable. Please try again later.');
 }
 $conn = getConnection();
 $ids = array_keys($_SESSION['cart']);
@@ -18,13 +28,16 @@ $byId = [];
 foreach ($products as $product) { $byId[$product['product_id']] = $product; }
 $fields = [
     'mode' => 'payment',
-    'success_url' => 'http://localhost/ecommerce_ai/payment_success.php?session_id={CHECKOUT_SESSION_ID}',
-    'cancel_url' => 'http://localhost/ecommerce_ai/cart.php',
+    'success_url' => APP_BASE_URL . '/payment_success.php?session_id={CHECKOUT_SESSION_ID}',
+    'cancel_url' => APP_BASE_URL . '/cart.php',
     'customer_email' => $_SESSION['user_email'] ?? ''
 ];
 $index = 0;
 foreach ($_SESSION['cart'] as $productId => $quantity) {
-    if (!isset($byId[$productId]) || $quantity > $byId[$productId]['quantity']) { exit('أحد المنتجات غير متوفر بالكمية المطلوبة.'); }
+    if (!isset($byId[$productId]) || $quantity > $byId[$productId]['quantity']) {
+        http_response_code(409);
+        exit('The requested quantity is no longer available. Return to your cart and update it before checkout.');
+    }
     $prefix = "line_items[$index]";
     $fields[$prefix . '[quantity]'] = $quantity;
     $fields[$prefix . '[price_data][currency]'] = 'usd';
@@ -36,8 +49,13 @@ $ch = curl_init('https://api.stripe.com/v1/checkout/sessions');
 curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_USERPWD => STRIPE_SECRET_KEY . ':', CURLOPT_POSTFIELDS => http_build_query($fields), CURLOPT_TIMEOUT => 30]);
 $response = curl_exec($ch);
 $error = curl_error($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
-$result = json_decode($response, true);
-if ($error || empty($result['url'])) { http_response_code(502); exit('تعذر إنشاء جلسة الدفع: ' . htmlspecialchars($result['error']['message'] ?? $error)); }
+$result = is_string($response) ? json_decode($response, true) : null;
+if ($error || !is_array($result) || empty($result['url'])) {
+    error_log('Stripe checkout session creation failed (HTTP ' . $httpCode . ').');
+    http_response_code(502);
+    exit('Unable to start checkout. No payment was confirmed. Please try again later.');
+}
 header('Location: ' . $result['url']);
 exit;

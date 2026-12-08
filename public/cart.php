@@ -1,7 +1,7 @@
 <?php
 // cart.php - سلة المشتريات
 session_start();
-require_once 'config/database.php';
+require_once __DIR__ . '/../app/config/database.php';
 $conn = getConnection();
 verifyCsrf();
 $checkout_error = '';
@@ -26,7 +26,12 @@ if (isset($_GET['add'])) {
 
 // تحديث الكمية
 if (isset($_POST['update_cart'])) {
-    foreach ($_POST['quantities'] as $product_id => $quantity) {
+    $quantities = $_POST['quantities'] ?? [];
+    if (!is_array($quantities)) {
+        http_response_code(400);
+        exit('Invalid cart update data.');
+    }
+    foreach ($quantities as $product_id => $quantity) {
         $quantity = intval($quantity);
         if ($quantity > 0) {
             $_SESSION['cart'][$product_id] = $quantity;
@@ -49,7 +54,7 @@ if (isset($_GET['remove'])) {
 // إتمام الطلب للمستخدم المسجل فقط
 if (isset($_POST['checkout'])) {
     if (empty(STRIPE_SECRET_KEY) && APP_ENV === 'production') {
-        $checkout_error = 'الدفع غير مفعّل على الموقع.';
+        $checkout_error = 'Online payments are not configured.';
     } else {
         header('Location: ' . (empty(STRIPE_SECRET_KEY) ? 'demo_payment.php' : 'checkout.php'));
         exit;
@@ -58,9 +63,9 @@ if (isset($_POST['checkout'])) {
 
 if (false) {
     if (!isset($_SESSION['user_id'])) {
-        $checkout_error = 'يرجى تسجيل الدخول لإتمام الطلب.';
+        $checkout_error = 'Please sign in before placing an order.';
     } elseif (empty($_SESSION['cart'])) {
-        $checkout_error = 'السلة فارغة.';
+        $checkout_error = 'Your cart is empty.';
     } else {
         try {
             $conn->beginTransaction();
@@ -77,7 +82,7 @@ if (false) {
             $total = 0;
             foreach ($_SESSION['cart'] as $product_id => $quantity) {
                 if (!isset($productsById[$product_id]) || $quantity > $productsById[$product_id]['quantity']) {
-                    throw new RuntimeException('أحد المنتجات لم يعد متوفراً بالكمية المطلوبة.');
+                    throw new RuntimeException('The requested quantity is no longer available.');
                 }
                 $total += $productsById[$product_id]['price'] * $quantity;
             }
@@ -99,7 +104,12 @@ if (false) {
             if ($conn->inTransaction()) {
                 $conn->rollBack();
             }
-            $checkout_error = $e->getMessage();
+            $checkout_error = userFacingError(
+                $e,
+                'Cart checkout failed',
+                ['The requested quantity is no longer available.'],
+                'Unable to create the order. Please try again later.'
+            );
         }
     }
 }

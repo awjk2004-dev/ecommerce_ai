@@ -3,13 +3,14 @@
 // دالة لإضافة منتج للسلة عبر AJAX
 function addToCart(productId) {
     fetch(`cart.php?add=${productId}`)
-        .then(response => response.text())
-        .then(data => {
-            // عرض رسالة نجاح
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Cart request failed');
+            }
             showNotification('✅ تم إضافة المنتج إلى السلة');
         })
-        .catch(error => {
-            showNotification('حدث خطأ، حاول مرة أخرى', 'danger');
+        .catch(() => {
+            showNotification('Unable to update your cart. Please try again.', 'danger');
         });
 }
 
@@ -18,7 +19,7 @@ function showNotification(message, type = 'success') {
     const alertDiv = document.createElement('div');
     alertDiv.className = `alert alert-${type} position-fixed top-0 end-0 m-3`;
     alertDiv.style.zIndex = '9999';
-    alertDiv.innerHTML = message;
+    alertDiv.textContent = message;
     document.body.appendChild(alertDiv);
     
     setTimeout(() => {

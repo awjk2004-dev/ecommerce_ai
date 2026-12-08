@@ -1,7 +1,7 @@
 <?php
 // index.php - الصفحة الرئيسية
 session_start();
-require_once 'config/database.php';
+require_once __DIR__ . '/../app/config/database.php';
 $conn = getConnection();
 
 // فلاتر وفرز المنتجات
