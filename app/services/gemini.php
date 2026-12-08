@@ -93,6 +93,23 @@ function callGemini($prompt) {
     }
 }
 
+function isGeminiError(string $response): bool {
+    foreach ([
+        'AI features are currently unavailable.',
+        'Unable to prepare the AI request.',
+        'The AI service timed out.',
+        'Unable to connect to the AI service.',
+        'The AI service returned an unexpected response.',
+        'The AI service is temporarily rate-limited.',
+    ] as $errorPrefix) {
+        if (str_starts_with($response, $errorPrefix)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /**
  * دالة لتحليل المشاعر باستخدام Gemini
  * @param string $comment نص التعليق
@@ -141,4 +158,3 @@ function suggestSearchKeywords($searchQuery) {
     $prompt = "قم بتوليد 3 كلمات بحث بديلة باللغة العربية عن: $searchQuery. أجب فقط بالكلمات مفصولة بفواصل.";
     return callGemini($prompt);
 }
-?>

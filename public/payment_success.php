@@ -30,14 +30,14 @@ if (!isset($_SESSION['paid_orders'][$sessionId])) {
     $conn->beginTransaction();
     try {
         $ids = array_keys($_SESSION['cart'] ?? []);
-        if (!$ids) { throw new RuntimeException('السلة فارغة.'); }
+        if (!$ids) { throw new RuntimeException('The cart is empty.'); }
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $conn->prepare("SELECT * FROM products WHERE product_id IN ($placeholders) FOR UPDATE");
         $stmt->execute($ids);
         $products = [];
         foreach ($stmt->fetchAll() as $product) { $products[$product['product_id']] = $product; }
         $total = 0;
-        foreach ($_SESSION['cart'] as $id => $quantity) { if (!isset($products[$id]) || $quantity > $products[$id]['quantity']) { throw new RuntimeException('المخزون تغير أثناء الدفع.'); } $total += $products[$id]['price'] * $quantity; }
+        foreach ($_SESSION['cart'] as $id => $quantity) { if (!isset($products[$id]) || $quantity > $products[$id]['quantity']) { throw new RuntimeException('Inventory changed during checkout.'); } $total += $products[$id]['price'] * $quantity; }
         $stmt = $conn->prepare('INSERT INTO orders (user_id, total_price, status) VALUES (?, ?, ?)');
         $stmt->execute([$_SESSION['user_id'], $total, 'processing']);
         $orderId = $conn->lastInsertId();

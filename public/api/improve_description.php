@@ -30,7 +30,7 @@ if (!$product) {
 
 $improvedDescription = improveProductDescription($product['description']);
 
-if (str_starts_with($improvedDescription, '⚠️')) {
+if (isGeminiError($improvedDescription)) {
     http_response_code(503);
     echo json_encode(
         ['error' => 'Description improvement is currently unavailable. Please try again later.'],

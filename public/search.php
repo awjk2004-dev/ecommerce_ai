@@ -21,11 +21,7 @@ if (!empty($query)) {
 
     if (count($products) < 3) {
         $suggestions = suggestSearchKeywords($query);
-        if (
-            str_starts_with($suggestions, 'AI features')
-            || str_starts_with($suggestions, 'Unable to')
-            || str_starts_with($suggestions, 'The AI service')
-        ) {
+        if (isGeminiError($suggestions)) {
             $suggestions = '';
             $searchNotice = 'AI-assisted search is unavailable. Showing exact search matches instead.';
         } else {

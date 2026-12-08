@@ -33,14 +33,14 @@ if (is_file($envFile)) {
             continue;
         }
         if (!str_contains($line, '=')) {
-            throw new RuntimeException('سطر غير صالح في ملف .env.');
+            throw new RuntimeException('Invalid line in .env configuration.');
         }
 
         [$name, $value] = explode('=', $line, 2);
         $name = trim($name);
         $value = trim($value);
         if (!preg_match('/\A[A-Z][A-Z0-9_]*\z/', $name)) {
-            throw new RuntimeException('اسم متغير غير صالح في ملف .env.');
+            throw new RuntimeException('Invalid variable name in .env configuration.');
         }
         if (strlen($value) >= 2 && (($value[0] === '"' && substr($value, -1) === '"') || ($value[0] === "'" && substr($value, -1) === "'"))) {
             $value = substr($value, 1, -1);
@@ -134,4 +134,3 @@ function getConnection() {
         exit('Unable to connect to the database. Please try again later.');
     }
 }
-?>
