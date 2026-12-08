@@ -2,6 +2,11 @@
 
 An Arabic, right-to-left e-commerce portfolio project built with PHP and MySQL. The application includes a customer storefront, account flows, order management, an administration area, and optional AI-assisted features. Its public web root is separated from private application configuration and services; it remains a single server-rendered PHP application, not two separately deployed services.
 
+## The Problem
+
+Small Arabic-language shops often rely on plain product listings with short, inconsistent descriptions, and store owners have no easy way to improve them or to understand what customers think in reviews. This project was built as a graduation project to solve that in one place: a complete Arabic RTL store where the owner can manage products, orders and stock, customers can browse, review and order, and Google Gemini helps improve product descriptions, analyse review sentiment, and suggest search keywords — all with credentials kept in environment variables, never in code.
+
+
 ## Project Overview
 
 | Area | Implementation |
@@ -210,3 +215,9 @@ Do not use the Stripe prototype to accept real money. Its payment-to-order assoc
 | `.env` | Local secrets and environment configuration; keep outside the document root and out of Git |
 | `database.sql` | Database schema and sample data |
 | `database_migrations/` | One-time schema and sample-data migrations for existing databases |
+
+## Author
+
+**Ahmed Abdu** — AI Augmented Full-Stack Engineer
+- Portfolio: https://awjk2004-dev.github.io/awjk2004-dev/
+- GitHub: https://github.com/awjk2004-dev
