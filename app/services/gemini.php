@@ -1,13 +1,13 @@
 <?php
 // Gemini integration service.
-// دالة للتواصل مع Gemini API
+// Handles requests to the Gemini API.
 
 require_once __DIR__ . '/../config/database.php';
 
 /**
- * دالة لإرسال طلب إلى Gemini API
- * @param string $prompt النص المراد إرساله
- * @return string رد Gemini
+ * Sends a request to the Gemini API.
+ * @param string $prompt The text to send.
+ * @return string The Gemini response.
  */
 function callGemini($prompt) {
     $apiKey = GEMINI_API_KEY;
@@ -111,9 +111,9 @@ function isGeminiError(string $response): bool {
 }
 
 /**
- * دالة لتحليل المشاعر باستخدام Gemini
- * @param string $comment نص التعليق
- * @return string positive, negative, أو neutral
+ * Analyzes sentiment using Gemini.
+ * @param string $comment The review text.
+ * @return string One of: positive, negative, or neutral.
  */
 function analyzeSentiment($comment) {
     $prompt = "قم بتحليل المشاعر في النص التالي وحدد إذا كان إيجابياً أم سلبياً أم محايداً. أجب فقط بكلمة واحدة: positive, negative, أو neutral.\nالنص: $comment";
@@ -121,23 +121,23 @@ function analyzeSentiment($comment) {
     $result = callGemini($prompt);
     $result = strtolower(trim($result));
     
-    // التأكد من النتيجة صحيحة
+    // Validate the response.
     if (in_array($result, ['positive', 'negative', 'neutral'])) {
         return $result;
     }
     
-    // إذا كانت النتيجة غير واضحة، نحاول استخراجها من النص
+    // Try to extract a sentiment if the response is unclear.
     if (strpos($result, 'positive') !== false) return 'positive';
     if (strpos($result, 'negative') !== false) return 'negative';
     if (strpos($result, 'neutral') !== false) return 'neutral';
     
-    return 'neutral'; // القيمة الافتراضية
+    return 'neutral'; // Default value.
 }
 
 /**
- * دالة لتحسين وصف المنتج
- * @param string $currentDescription الوصف الحالي
- * @return string الوصف المحسن
+ * Improves a product description.
+ * @param string $currentDescription The current description.
+ * @return string The improved description.
  */
 function improveProductDescription($currentDescription) {
     $prompt = "أنت كاتب محتوى لمتجر إلكتروني. اكتب وصفًا تسويقيًا عربيًا واحدًا ونهائيًا لهذا المنتج فقط. "
@@ -150,9 +150,9 @@ function improveProductDescription($currentDescription) {
 }
 
 /**
- * دالة لتوليد كلمات بحث بديلة
- * @param string $searchQuery كلمة البحث الأصلية
- * @return string كلمات بحث مقترحة
+ * Generates alternative search keywords.
+ * @param string $searchQuery The original search query.
+ * @return string Suggested search keywords.
  */
 function suggestSearchKeywords($searchQuery) {
     $prompt = "قم بتوليد 3 كلمات بحث بديلة باللغة العربية عن: $searchQuery. أجب فقط بالكلمات مفصولة بفواصل.";

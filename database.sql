@@ -1,4 +1,4 @@
--- جدول المستخدمين
+-- Users
 CREATE TABLE IF NOT EXISTS users (
     user_id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- جدول المنتجات
+-- Products
 CREATE TABLE IF NOT EXISTS products (
     product_id INT AUTO_INCREMENT PRIMARY KEY,
     product_name VARCHAR(200) NOT NULL,
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS products (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- جدول الطلبات
+-- Orders
 CREATE TABLE IF NOT EXISTS orders (
     order_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT,
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS stripe_paid_sessions (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- جدول تفاصيل الطلب
+-- Order details
 CREATE TABLE IF NOT EXISTS order_details (
     order_detail_id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT,
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS order_details (
     FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE
 );
 
--- جدول التقييمات
+-- Reviews
 CREATE TABLE IF NOT EXISTS reviews (
     review_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT,
@@ -60,11 +60,11 @@ CREATE TABLE IF NOT EXISTS reviews (
     FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE
 );
 
--- إضافة مستخدم عادي للتجربة
+-- Add a sample customer account.
 INSERT INTO users (name, email, password, user_type) VALUES 
 ('Ahmed Ali', 'ahmed@email.com', '$2y$10$sFm4yIMeTp6EUsnpDcjSzenspDD/2xVUL0ElF5EusUxYUVIJIbwoC', 'customer');
 
--- إضافة منتجات وهمية
+-- Add sample products.
 INSERT INTO products (product_name, description, price, quantity, image) VALUES
 ('هاتف ذكي Galaxy S23', 'هاتف بشاشة 6.8 بوصة، كاميرا 200 ميجابكسل، معالج قوي، بطارية 5000 مللي', 2999.99, 15, 'galaxy.jpg'),
 ('آيفون 15 Pro', 'هاتف بشاشة 6.1 بوصة، كاميرا 48 ميجابكسل، شريحة A17 Pro، تصاميم جديدة', 4999.99, 10, 'iphone.jpg'),
@@ -75,7 +75,7 @@ INSERT INTO products (product_name, description, price, quantity, image) VALUES
 ('كاميرا Canon EOS', 'كاميرا احترافية بدقة 32 ميجابكسل، تصوير 4K، عدسة قابلة للتبديل', 3999.99, 5, 'camera.jpg'),
 ('سماعة أذن AirPods', 'سماعة لاسلكية، مقاومة للعرق، عمر بطارية 24 ساعة', 749.99, 30, 'airpods.jpg');
 
--- إضافة تقييمات وهمية
+-- Add sample reviews.
 INSERT INTO reviews (user_id, product_id, rating, comment, sentiment) VALUES
 (1, 1, 5, 'منتج ممتاز وسريع جداً، أنصح به بشدة', 'positive'),
 (1, 1, 4, 'جيد لكن سعره مرتفع قليلاً', 'positive'),

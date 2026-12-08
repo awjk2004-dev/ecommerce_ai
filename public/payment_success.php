@@ -1,5 +1,5 @@
 <?php
-// payment_success.php - تأكيد الدفع وإنشاء الطلب
+// payment_success.php - Verify payment and create the order.
 session_start();
 require_once __DIR__ . '/../app/config/database.php';
 require_once __DIR__ . '/../app/services/stripe.php';

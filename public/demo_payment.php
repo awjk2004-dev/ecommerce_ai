@@ -1,5 +1,5 @@
 <?php
-// demo_payment.php - بوابة دفع وهمية للعرض الأكاديمي
+// demo_payment.php - Development-only demo checkout
 session_start();
 require_once __DIR__ . '/../app/config/database.php';
 if (APP_ENV === 'production') {

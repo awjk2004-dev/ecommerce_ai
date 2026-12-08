@@ -1,10 +1,10 @@
 <?php
-// index.php - الصفحة الرئيسية
+// index.php - Home page
 session_start();
 require_once __DIR__ . '/../app/config/database.php';
 $conn = getConnection();
 
-// فلاتر وفرز المنتجات
+// Product filters and sorting.
 $sort = $_GET['sort'] ?? 'newest';
 $allowedSorts = ['newest' => 'created_at DESC', 'price_low' => 'price ASC', 'price_high' => 'price DESC', 'stock' => 'quantity DESC'];
 $orderBy = $allowedSorts[$sort] ?? $allowedSorts['newest'];
@@ -28,7 +28,7 @@ $products = $stmt->fetchAll();
     <link href="assets/css/style.css" rel="stylesheet">
 </head>
 <body class="storefront-page">
-    <!-- الشريط العلوي -->
+    <!-- Top navigation -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
         <div class="container">
             <a class="navbar-brand fw-bold" href="index.php">متجر AI</a>
@@ -61,7 +61,7 @@ $products = $stmt->fetchAll();
         </div>
     </nav>
 
-    <!-- المحتوى الرئيسي -->
+    <!-- Main content -->
     <main class="container mt-4">
         <section class="store-hero mb-5">
             <div class="hero-copy">
@@ -74,7 +74,7 @@ $products = $stmt->fetchAll();
                 <img src="assets/uploads/hero-store.jpg" alt="منتجات تقنية في متجر إلكتروني">
             </div>
         </section>
-        <!-- شريط البحث -->
+        <!-- Search bar -->
         <div class="row mb-4">
             <div class="col-md-8 mx-auto">
                 <form action="search.php" method="GET" class="search-form">
@@ -86,7 +86,7 @@ $products = $stmt->fetchAll();
             </div>
         </div>
 
-        <!-- عنوان القسم -->
+        <!-- Section heading -->
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="fw-bold">أحدث المنتجات</h2>
         </div>
@@ -99,7 +99,7 @@ $products = $stmt->fetchAll();
             <button class="btn btn-primary" type="submit">تطبيق</button>
         </form>
 
-        <!-- عرض المنتجات -->
+        <!-- Product grid -->
         <div class="row product-grid">
             <?php if (count($products) > 0): ?>
                 <?php foreach($products as $product): ?>
@@ -129,7 +129,7 @@ $products = $stmt->fetchAll();
             <?php endif; ?>
         </div>
 
-        <!-- قسم الذكاء الاصطناعي -->
+        <!-- AI feature section -->
         <div class="row mt-5">
             <div class="col-12">
                 <div class="card bg-light">
@@ -145,7 +145,7 @@ $products = $stmt->fetchAll();
         </div>
     </main>
 
-    <!-- الفوتر -->
+    <!-- Footer -->
     <footer class="bg-dark text-light text-center py-3 mt-5">
         <div class="container">
             <p class="mb-0">© 2024 متجر الذكاء الاصطناعي - مشروع تخرج</p>

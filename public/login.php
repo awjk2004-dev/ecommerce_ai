@@ -1,10 +1,10 @@
 <?php
-// login.php - صفحة تسجيل الدخول
+// login.php - Sign in
 session_start();
 require_once __DIR__ . '/../app/config/database.php';
 verifyCsrf();
 
-// إذا كان المستخدم مسجل دخول، نرجعه للصفحة الرئيسية
+// Redirect signed-in users to the home page.
 if (isset($_SESSION['user_id'])) {
     header('Location: index.php');
     exit;

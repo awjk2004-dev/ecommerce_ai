@@ -1,5 +1,5 @@
 <?php
-// orders.php - طلبات المستخدم
+// orders.php - Customer orders
 session_start();
 require_once __DIR__ . '/../app/config/database.php';
 if (!isset($_SESSION['user_id'])) {

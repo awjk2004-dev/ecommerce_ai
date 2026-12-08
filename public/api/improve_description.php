@@ -1,5 +1,5 @@
 <?php
-// api/improve_description.php - API لتحسين وصف المنتج
+// api/improve_description.php - Product description improvement API
 require_once __DIR__ . '/../../app/config/database.php';
 require_once __DIR__ . '/../../app/services/gemini.php';
 

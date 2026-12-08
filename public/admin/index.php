@@ -1,9 +1,9 @@
 <?php
-// admin/index.php - لوحة تحكم المسؤول
+// admin/index.php - Admin dashboard
 session_start();
 require_once __DIR__ . '/../../app/config/database.php';
 
-// التحقق من صلاحية المسؤول
+// Verify administrator access.
 if (!isset($_SESSION['user_id']) || $_SESSION['user_type'] != 'admin') {
     header('Location: ../login.php');
     exit;
@@ -11,7 +11,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['user_type'] != 'admin') {
 
 $conn = getConnection();
 
-// إحصائيات
+// Load dashboard statistics.
 $productCount = $conn->query("SELECT COUNT(*) FROM products")->fetchColumn();
 $userCount = $conn->query("SELECT COUNT(*) FROM users WHERE user_type = 'customer'")->fetchColumn();
 $orderCount = $conn->query("SELECT COUNT(*) FROM orders")->fetchColumn();
@@ -21,7 +21,7 @@ $negativeReviews = $conn->query("SELECT COUNT(*) FROM reviews WHERE sentiment = 
 $salesByStatus = $conn->query("SELECT status, COUNT(*) AS total FROM orders GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR);
 $topProducts = $conn->query("SELECT p.product_name, SUM(od.quantity) AS sold FROM order_details od JOIN products p ON p.product_id = od.product_id GROUP BY p.product_id ORDER BY sold DESC LIMIT 5")->fetchAll();
 
-// جلب آخر الطلبات
+// Load the latest orders.
 $stmt = $conn->query("SELECT o.*, u.name FROM orders o JOIN users u ON o.user_id = u.user_id ORDER BY o.order_date DESC LIMIT 5");
 $recentOrders = $stmt->fetchAll();
 ?>
@@ -51,7 +51,7 @@ $recentOrders = $stmt->fetchAll();
         <h2>📊 لوحة تحكم المسؤول</h2>
         <p>مرحباً بك، <span class="fw-bold"><?= htmlspecialchars($_SESSION['user_name']) ?></span></p>
 
-        <!-- بطاقات الإحصائيات -->
+        <!-- Statistics cards -->
         <div class="row mb-4">
             <div class="col-md-3">
                 <div class="card text-white bg-primary">
@@ -87,7 +87,7 @@ $recentOrders = $stmt->fetchAll();
             </div>
         </div>
 
-        <!-- تحليل المشاعر -->
+        <!-- Sentiment analysis -->
         <div class="row mb-4">
             <div class="col-md-6">
                 <div class="card">
@@ -150,7 +150,7 @@ $recentOrders = $stmt->fetchAll();
             </div>
         </div>
 
-        <!-- آخر الطلبات -->
+        <!-- Latest orders -->
         <div class="row g-3 mb-4">
             <div class="col-md-6"><div class="card chart-card"><div class="card-body"><h5>حالة الطلبات</h5><canvas id="ordersChart"></canvas></div></div></div>
             <div class="col-md-6"><div class="card chart-card"><div class="card-body"><h5>المنتجات الأكثر مبيعًا</h5><canvas id="productsChart"></canvas></div></div></div>

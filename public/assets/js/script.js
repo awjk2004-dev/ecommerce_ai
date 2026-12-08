@@ -1,6 +1,6 @@
-// assets/js/script.js - ملف JavaScript
+// assets/js/script.js - Storefront interactions
 
-// دالة لإضافة منتج للسلة عبر AJAX
+// Add a product to the cart through AJAX.
 function addToCart(productId) {
     fetch(`cart.php?add=${productId}`)
         .then(response => {
@@ -14,7 +14,7 @@ function addToCart(productId) {
         });
 }
 
-// دالة لعرض إشعار
+// Display a notification.
 function showNotification(message, type = 'success') {
     const alertDiv = document.createElement('div');
     alertDiv.className = `alert alert-${type} position-fixed top-0 end-0 m-3`;
@@ -27,12 +27,12 @@ function showNotification(message, type = 'success') {
     }, 3000);
 }
 
-// دالة لتأكيد حذف منتج
+// Confirm product deletion.
 function confirmDelete(productName) {
     return confirm(`هل أنت متأكد من حذف المنتج "${productName}"؟`);
 }
 
-// دالة لتحديث الكمية تلقائياً
+// Update the quantity automatically.
 function updateQuantity(input) {
     const form = input.closest('form');
     if (form) {
@@ -40,9 +40,9 @@ function updateQuantity(input) {
     }
 }
 
-// تحسين تجربة المستخدم - إظهار رسائل عند التركيز على الحقول
+// Improve the user experience by highlighting focused form fields.
 document.addEventListener('DOMContentLoaded', function() {
-    // إضافة تأثيرات على حقول الإدخال
+    // Add focus effects to form fields.
     const inputs = document.querySelectorAll('input, textarea, select');
     inputs.forEach(input => {
         input.addEventListener('focus', function() {
@@ -53,11 +53,11 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
     
-    // تحسين زر "أضف للسلة"
+    // Enhance the Add to Cart button.
     const addButtons = document.querySelectorAll('a[href*="cart.php?add="]');
     addButtons.forEach(button => {
         button.addEventListener('click', function(e) {
-            // إذا كان الزر يحتوي على class خاص، نمنع السلوك الافتراضي
+            // Prevent the default action for buttons with the AJAX class.
             if (this.classList.contains('ajax-add')) {
                 e.preventDefault();
                 const url = this.getAttribute('href');

@@ -1,4 +1,4 @@
-/* assets/css/style.css - ملف التنسيقات */
+/* assets/css/style.css - Storefront styles */
 :root {
     --ink: #14213d;
     --paper: #f4f7fb;
@@ -74,7 +74,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 800; letter-spacing: -.025em; }
 
 .store-hero::after { content: ''; position: absolute; width: 180px; height: 180px; border: 1px solid rgba(255,255,255,.24); border-radius: 50%; left: 42%; bottom: -100px; }
 
-/* تنسيق بطاقات المنتجات */
+/* Product cards */
 .product-card {
     transition: transform 0.3s, box-shadow 0.3s;
     border: 1px solid rgba(255,255,255,.9);
@@ -106,7 +106,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 800; letter-spacing: -.025em; }
     margin-bottom: 10px;
 }
 
-/* تنسيق شريط البحث */
+/* Search bar */
 .search-form .input-group {
     box-shadow: 0 12px 28px rgba(20,33,61,.1);
     border-radius: 14px;
@@ -164,30 +164,30 @@ h1, h2, h3, h4, h5, h6 { font-weight: 800; letter-spacing: -.025em; }
     border-color: #c95236;
 }
 
-/* تنسيق التقييمات */
+/* Reviews */
 .review-card {
     border-right: 4px solid #0d6efd;
     margin-bottom: 15px;
 }
 
-/* تنسيق الجداول */
+/* Tables */
 .table th {
     background-color: var(--ink);
     color: white;
 }
 
-/* تنسيق الفوتر */
+/* Footer */
 footer {
     margin-top: 50px;
 }
 
-/* تنسيق الرسائل */
+/* Alerts */
 .alert {
     border-radius: 12px;
     border: 0;
 }
 
-/* تحسين عرض البطاقات في الشاشات الصغيرة */
+/* Improve card layout on small screens */
 @media (max-width: 768px) {
     .store-hero {
         min-height: 230px;

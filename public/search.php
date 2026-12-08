@@ -1,5 +1,5 @@
 <?php
-// search.php - البحث عن المنتجات
+// search.php - Product search
 session_start();
 require_once __DIR__ . '/../app/config/database.php';
 require_once __DIR__ . '/../app/services/gemini.php';

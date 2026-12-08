@@ -1,5 +1,5 @@
 <?php
-// cart.php - سلة المشتريات
+// cart.php - Shopping cart
 session_start();
 require_once __DIR__ . '/../app/config/database.php';
 $conn = getConnection();
@@ -7,12 +7,12 @@ verifyCsrf();
 $checkout_error = '';
 $checkout_success = '';
 
-// تهيئة السلة
+// Initialize the cart.
 if (!isset($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
 }
 
-// إضافة منتج للسلة
+// Add a product to the cart.
 if (isset($_GET['add'])) {
     $product_id = intval($_GET['add']);
     if (isset($_SESSION['cart'][$product_id])) {
@@ -24,7 +24,7 @@ if (isset($_GET['add'])) {
     exit;
 }
 
-// تحديث الكمية
+// Update item quantities.
 if (isset($_POST['update_cart'])) {
     $quantities = $_POST['quantities'] ?? [];
     if (!is_array($quantities)) {
@@ -43,7 +43,7 @@ if (isset($_POST['update_cart'])) {
     exit;
 }
 
-// حذف منتج من السلة
+// Remove a product from the cart.
 if (isset($_GET['remove'])) {
     $product_id = intval($_GET['remove']);
     unset($_SESSION['cart'][$product_id]);
@@ -51,7 +51,7 @@ if (isset($_GET['remove'])) {
     exit;
 }
 
-// إتمام الطلب للمستخدم المسجل فقط
+// Complete checkout for signed-in users only.
 if (isset($_POST['checkout'])) {
     if (empty(STRIPE_SECRET_KEY) && APP_ENV === 'production') {
         $checkout_error = 'Online payments are not configured.';
@@ -114,7 +114,7 @@ if (false) {
     }
 }
 
-// جلب تفاصيل المنتجات في السلة
+// Load cart product details.
 $cart_items = [];
 $total = 0;
 

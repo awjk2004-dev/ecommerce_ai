@@ -1,5 +1,5 @@
 <?php
-// admin/products.php - إدارة المنتجات
+// admin/products.php - Product management
 session_start();
 require_once __DIR__ . '/../../app/config/database.php';
 verifyCsrf();

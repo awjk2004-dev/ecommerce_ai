@@ -1,5 +1,5 @@
 <?php
-// register.php - صفحة إنشاء حساب جديد
+// register.php - Create a new account
 session_start();
 require_once __DIR__ . '/../app/config/database.php';
 verifyCsrf();
@@ -27,13 +27,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     } else {
         $conn = getConnection();
         
-        // التحقق من عدم وجود البريد الإلكتروني
+        // Check whether the email address is already registered.
         $stmt = $conn->prepare("SELECT * FROM users WHERE email = ?");
         $stmt->execute([$email]);
         if ($stmt->fetch()) {
             $error = 'An account with this email address already exists.';
         } else {
-            // تشفير كلمة المرور وإضافة المستخدم
+            // Hash the password and create the user.
             $hashed_password = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $conn->prepare("INSERT INTO users (name, email, password, user_type) VALUES (?, ?, ?, 'customer')");
             if ($stmt->execute([$name, $email, $hashed_password])) {
