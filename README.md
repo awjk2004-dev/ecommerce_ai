@@ -14,6 +14,12 @@ An Arabic, right-to-left e-commerce portfolio project built with PHP and MySQL. 
 | Payment | Stripe Checkout integration prototype and development-only demo checkout |
 | Deployment model | PHP web host with MySQL/MariaDB |
 
+## Screenshots
+
+### Storefront homepage
+
+![Storefront homepage](docs/screenshots/storefront-homepage.png)
+
 ## Features
 
 - Product catalog with search, sorting, and availability/price filters.
