@@ -2,6 +2,7 @@
 // checkout.php - Stripe Checkout
 session_start();
 require_once __DIR__ . '/../app/config/database.php';
+require_once __DIR__ . '/../app/services/stripe.php';
 if (!isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 if (empty($_SESSION['cart'])) { header('Location: cart.php'); exit; }
 if (empty(STRIPE_SECRET_KEY)) {
@@ -30,7 +31,9 @@ $fields = [
     'mode' => 'payment',
     'success_url' => APP_BASE_URL . '/payment_success.php?session_id={CHECKOUT_SESSION_ID}',
     'cancel_url' => APP_BASE_URL . '/cart.php',
-    'customer_email' => $_SESSION['user_email'] ?? ''
+    'customer_email' => $_SESSION['user_email'] ?? '',
+    'client_reference_id' => (string) $_SESSION['user_id'],
+    'metadata[cart_fingerprint]' => stripeCartFingerprint($_SESSION['cart'])
 ];
 $index = 0;
 foreach ($_SESSION['cart'] as $productId => $quantity) {

@@ -80,7 +80,10 @@ Keep real credentials in `.env` or your hosting provider's secret environment se
 
 | Check | Coverage | Result |
 |---|---|---|
-| PHP syntax validation | All 18 PHP application files using `php -l` | Passed |
+| PHP syntax validation | All 19 PHP application files using `php -l` | Passed |
+| Stripe cart binding helper | Stable fingerprint across cart ordering; detects changed quantities and rejects invalid quantities | Passed |
+| Stripe payment replay integration | Database-backed ownership, amount/currency, cart match, and one-time processing | Not performed; requires a configured database and Stripe credentials |
+| Review authentication integration | Anonymous review submission against a live database | Not performed; requires a configured database |
 | Production demo-payment guard | Confirms demo checkout returns HTTP 403 with `APP_ENV=production` | Verified |
 | Public-root smoke check | Static asset returned HTTP 200; requests for `.env` and `database.sql` outside `public/` returned HTTP 404 | Passed |
 | API-key exposure check | `.env` is ignored, untracked, and absent from local Git history; no common Gemini or Stripe key patterns were found in source or reachable local commits | Static check only; cannot verify copies outside this workspace or un-fetched remote history |
@@ -113,6 +116,8 @@ InfinityFree currently advertises PHP 8.4, MySQL 8.0 / MariaDB 11.4, FTP and onl
 3. Open the database's **phpMyAdmin**, select the newly created database, and import `database.sql`.
 
 `database.sql` contains table definitions and sample data only. It intentionally does not create or select a database, so it can be imported into the database name assigned by the hosting panel.
+
+For an existing installation, also import [`database_migrations/001_stripe_paid_sessions.sql`](./database_migrations/001_stripe_paid_sessions.sql) once. This creates the durable Stripe session ledger used to prevent a paid Checkout Session from creating multiple orders.
 
 ### 3. Upload the application files
 

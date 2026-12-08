@@ -31,13 +31,19 @@ if (!$product) {
 $review_error = '';
 $review_success = ($_GET['reviewed'] ?? '') === '1';
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_review'])) {
-    $rating = filter_var($_POST['rating'] ?? null, FILTER_VALIDATE_INT);
-    $comment = trim(is_string($_POST['comment'] ?? null) ? $_POST['comment'] : '');
-    if ($rating === false || $rating < 1 || $rating > 5 || $comment === '') {
+    if (!isset($_SESSION['user_id'])) {
+        http_response_code(401);
+        $review_error = 'Please sign in to leave a review.';
+    } else {
+        $rating = filter_var($_POST['rating'] ?? null, FILTER_VALIDATE_INT);
+        $comment = trim(is_string($_POST['comment'] ?? null) ? $_POST['comment'] : '');
+    }
+
+    if ($review_error === '' && ($rating === false || $rating < 1 || $rating > 5 || $comment === '')) {
         http_response_code(422);
         $review_error = 'Enter a rating from 1 to 5 and a valid comment.';
-    } else {
-        $user_id = $_SESSION['user_id'] ?? 1; // مؤقتاً نستخدم المستخدم 1
+    } elseif ($review_error === '') {
+        $user_id = $_SESSION['user_id'];
         // تحليل المشاعر باستخدام Gemini
         $sentiment = analyzeSentiment($comment);
         

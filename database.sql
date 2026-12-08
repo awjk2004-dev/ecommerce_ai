@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS orders (
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS stripe_paid_sessions (
+    stripe_session_id VARCHAR(255) PRIMARY KEY,
+    order_id INT NOT NULL UNIQUE,
+    user_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- جدول تفاصيل الطلب
 CREATE TABLE IF NOT EXISTS order_details (
     order_detail_id INT AUTO_INCREMENT PRIMARY KEY,
