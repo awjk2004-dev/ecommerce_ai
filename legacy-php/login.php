@@ -1,0 +1,91 @@
+<?php
+// login.php - صفحة تسجيل الدخول
+session_start();
+require_once 'config/database.php';
+verifyCsrf();
+
+// إذا كان المستخدم مسجل دخول، نرجعه للصفحة الرئيسية
+if (isset($_SESSION['user_id'])) {
+    header('Location: index.php');
+    exit;
+}
+
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $email = trim($_POST['email']);
+    $password = $_POST['password'];
+    
+    if (!empty($email) && !empty($password)) {
+        $conn = getConnection();
+        $stmt = $conn->prepare("SELECT * FROM users WHERE email = ?");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+        
+        if ($user && password_verify($password, $user['password'])) {
+            session_regenerate_id(true);
+            $_SESSION['user_id'] = $user['user_id'];
+            $_SESSION['user_name'] = $user['name'];
+            $_SESSION['user_email'] = $user['email'];
+            $_SESSION['user_type'] = $user['user_type'];
+            
+            if ($user['user_type'] == 'admin') {
+                header('Location: admin/index.php');
+            } else {
+                header('Location: index.php');
+            }
+            exit;
+        } else {
+            $error = 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
+        }
+    } else {
+        $error = '⚠️ يرجى ملء جميع الحقول';
+    }
+}
+?>
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول - متجر AI</title>
+    <link href="assets/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card shadow">
+                    <div class="card-header bg-primary text-white text-center">
+                        <h3>تسجيل الدخول</h3>
+                    </div>
+                    <div class="card-body">
+                        <?php if (!empty($error)): ?>
+                            <div class="alert alert-danger"><?= $error ?></div>
+                        <?php endif; ?>
+                        
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
+                            <div class="mb-3">
+                                <label class="form-label">البريد الإلكتروني</label>
+                                <input type="email" name="email" class="form-control" placeholder="name@example.com" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">كلمة المرور</label>
+                                <input type="password" name="password" class="form-control" placeholder="كلمة المرور" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">دخول</button>
+                        </form>
+                        
+                        <div class="text-center mt-3">
+                            <p>ليس لديك حساب؟ <a href="register.php">أنشئ حساب جديد</a></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="assets/vendor/bootstrap.bundle.min.js"></script>
+</body>
+</html>

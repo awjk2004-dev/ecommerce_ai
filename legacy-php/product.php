@@ -1,0 +1,264 @@
+<?php
+// product.php - عرض تفاصيل المنتج
+session_start();
+require_once 'config/database.php';
+require_once 'api/gemini.php';
+verifyCsrf();
+
+$conn = getConnection();
+$product_id = isset($_GET['id']) ? intval($_GET['id']) : 0;
+
+if ($product_id <= 0) {
+    header('Location: index.php');
+    exit;
+}
+
+// جلب المنتج
+$stmt = $conn->prepare("SELECT * FROM products WHERE product_id = ?");
+$stmt->execute([$product_id]);
+$product = $stmt->fetch();
+
+if (!$product) {
+    header('Location: index.php');
+    exit;
+}
+
+// معالجة إضافة تقييم جديد
+$sentiment_result = '';
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_review'])) {
+    $rating = max(1, min(5, intval($_POST['rating'])));
+    $comment = trim($_POST['comment']);
+    $user_id = $_SESSION['user_id'] ?? 1; // مؤقتاً نستخدم المستخدم 1
+    
+    if (!empty($comment)) {
+        // تحليل المشاعر باستخدام Gemini
+        $sentiment = analyzeSentiment($comment);
+        
+        $stmt = $conn->prepare("INSERT INTO reviews (user_id, product_id, rating, comment, sentiment) VALUES (?, ?, ?, ?, ?)");
+        $stmt->execute([$user_id, $product_id, $rating, $comment, $sentiment]);
+        
+        $sentiment_result = "تم إضافة تقييمك. المشاعر: " . $sentiment;
+        
+        // إعادة تحميل الصفحة لعرض التقييم الجديد
+        header("Location: product.php?id=$product_id");
+        exit;
+    }
+}
+
+// جلب التقييمات
+$stmt = $conn->prepare("SELECT r.*, u.name FROM reviews r JOIN users u ON r.user_id = u.user_id WHERE r.product_id = ? ORDER BY r.created_at DESC");
+$stmt->execute([$product_id]);
+$reviews = $stmt->fetchAll();
+
+// حساب متوسط التقييم
+$avgRating = 0;
+$reviewCount = count($reviews);
+if ($reviewCount > 0) {
+    $totalRating = array_sum(array_column($reviews, 'rating'));
+    $avgRating = round($totalRating / $reviewCount, 1);
+}
+
+// جلب منتجات مشابهة (نفس التصنيف - في حالتنا نستخدم عشوائي)
+$stmt = $conn->prepare("SELECT * FROM products WHERE product_id != ? ORDER BY RAND() LIMIT 4");
+$stmt->execute([$product_id]);
+$relatedProducts = $stmt->fetchAll();
+?>
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= htmlspecialchars($product['product_name']) ?> - متجر AI</title>
+    <link href="assets/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <!-- الشريط العلوي (نفس الـ index.php) -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="index.php">متجر AI</a>
+            <div class="ms-auto">
+                <a href="cart.php" class="btn btn-outline-light me-2">السلة</a>
+                <a href="index.php" class="btn btn-light">الرئيسية</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- تفاصيل المنتج -->
+        <div class="row">
+            <div class="col-md-5">
+                <div class="card">
+                    <div class="card-body text-center p-5">
+                        <?php if (!empty($product['image'])): ?>
+                            <img src="<?= htmlspecialchars(productImageUrl($product['image'], $product['product_id'])) ?>" onerror="this.onerror=null;this.src='<?= htmlspecialchars(productImageFallback($product['image'], $product['product_id'])) ?>';" class="product-image" alt="<?= htmlspecialchars($product['product_name']) ?>">
+                        <?php else: ?><span class="display-1">منتج</span><?php endif; ?>
+                        <h1 class="display-6 mt-2"><?= htmlspecialchars($product['product_name']) ?></h1>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <h1><?= htmlspecialchars($product['product_name']) ?></h1>
+                <div class="mb-2">
+                    <?php for($i = 1; $i <= 5; $i++): ?>
+                        <span class="fs-5 <?= $i <= floor($avgRating) ? 'text-warning' : 'text-secondary' ?>">⭐</span>
+                    <?php endfor; ?>
+                    <span class="text-muted">(<?= $reviewCount ?> تقييمات)</span>
+                </div>
+                <p class="lead"><?= htmlspecialchars($product['description']) ?></p>
+                <p class="fw-bold fs-2 text-primary">$<?= number_format($product['price'], 2) ?></p>
+                <p>المتبقي: <span class="fw-bold <?= $product['quantity'] > 0 ? 'text-success' : 'text-danger' ?>"><?= $product['quantity'] ?></span> وحدة</p>
+                
+                <?php if ($product['quantity'] > 0): ?>
+                    <a href="cart.php?add=<?= $product['product_id'] ?>" class="btn btn-success btn-lg w-100">أضف للسلة</a>
+                <?php else: ?>
+                    <button class="btn btn-secondary btn-lg w-100" disabled>نفذ من المخزون</button>
+                <?php endif; ?>
+                
+                <!-- تحسين الوصف باستخدام Gemini -->
+                <div class="mt-3">
+                    <button class="btn btn-outline-primary" onclick="improveDescription(<?= $product['product_id'] ?>)">
+                        حسّن الوصف بالذكاء الاصطناعي
+                    </button>
+                    <div id="improvedDescription" class="mt-2 alert alert-info d-none"></div>
+                </div>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- التقييمات -->
+        <div class="row mt-4">
+            <div class="col-md-8">
+                <h3>التقييمات <span class="badge bg-secondary"><?= $reviewCount ?></span></h3>
+                
+                <?php if (isset($sentiment_result) && !empty($sentiment_result)): ?>
+                    <div class="alert alert-success"><?= $sentiment_result ?></div>
+                <?php endif; ?>
+                
+                <?php if (count($reviews) > 0): ?>
+                    <?php foreach($reviews as $review): ?>
+                        <div class="card mb-2">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <span class="fw-bold"><?= htmlspecialchars($review['name']) ?></span>
+                                        <span class="ms-2">
+                                            <?php for($i = 1; $i <= 5; $i++): ?>
+                                                <span class="fs-6 <?= $i <= $review['rating'] ? 'text-warning' : 'text-secondary' ?>">⭐</span>
+                                            <?php endfor; ?>
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <?php if($review['sentiment'] == 'positive'): ?>
+                                            <span class="badge bg-success">إيجابي</span>
+                                        <?php elseif($review['sentiment'] == 'negative'): ?>
+                                            <span class="badge bg-danger">سلبي</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-secondary">محايد</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <p class="mt-2 mb-0"><?= htmlspecialchars($review['comment']) ?></p>
+                                <small class="text-muted"><?= $review['created_at'] ?></small>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <div class="alert alert-secondary">لا توجد تقييمات لهذا المنتج. كن أول من يقيم.</div>
+                <?php endif; ?>
+
+                <!-- إضافة تقييم جديد -->
+                <div class="card mt-4">
+                    <div class="card-body">
+                        <h4>✍️ أضف تقييمك</h4>
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
+                            <div class="mb-3">
+                                <label class="form-label">التقييم</label>
+                                <select name="rating" id="rating" class="form-select" required>
+                                    <option value="5">5 - ممتاز ⭐⭐⭐⭐⭐</option>
+                                    <option value="4">4 - جيد جداً ⭐⭐⭐⭐</option>
+                                    <option value="3">3 - جيد ⭐⭐⭐</option>
+                                    <option value="2">2 - سيئ ⭐⭐</option>
+                                    <option value="1">1 - سيئ جداً ⭐</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">تعليقك</label>
+                                <textarea name="comment" class="form-control" rows="3" placeholder="اكتب رأيك في المنتج..." required></textarea>
+                            </div>
+                            <div class="rating-preview mb-3" aria-label="التقييم المختار">
+                                <span data-rating="1">★</span><span data-rating="2">★</span><span data-rating="3">★</span><span data-rating="4">★</span><span data-rating="5">★</span>
+                            </div>
+                            <button type="submit" name="submit_review" class="btn btn-primary">إرسال التقييم</button>
+                        </form>
+                        <small class="text-muted">سيتم تحليل مشاعرك تلقائياً باستخدام الذكاء الاصطناعي Gemini</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- منتجات ذات صلة -->
+            <div class="col-md-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">قد يعجبك أيضاً</h4>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="refreshRelatedProducts()">تحديث</button>
+                </div>
+                <?php foreach($relatedProducts as $related): ?>
+                    <div class="card mb-2">
+                        <div class="card-body">
+                            <?php if (!empty($related['image'])): ?>
+                                <img src="<?= htmlspecialchars(productImageUrl($related['image'], $related['product_id'])) ?>" onerror="this.onerror=null;this.src='<?= htmlspecialchars(productImageFallback($related['image'], $related['product_id'])) ?>';" class="related-product-image" alt="<?= htmlspecialchars($related['product_name']) ?>">
+                            <?php endif; ?>
+                            <h6><?= htmlspecialchars($related['product_name']) ?></h6>
+                            <p class="fw-bold text-primary">$<?= number_format($related['price'], 2) ?></p>
+                            <a href="product.php?id=<?= $related['product_id'] ?>" class="btn btn-sm btn-outline-primary">عرض</a>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-dark text-light text-center py-3 mt-5">
+        <div class="container">
+            <p class="mb-0">© 2024 متجر الذكاء الاصطناعي - مشروع تخرج</p>
+        </div>
+    </footer>
+
+    <script>
+        function improveDescription(productId) {
+            const div = document.getElementById('improvedDescription');
+            div.classList.remove('d-none');
+            div.innerHTML = '⏳ جاري تحسين الوصف باستخدام الذكاء الاصطناعي...';
+            
+            fetch(`api/improve_description.php?product_id=${productId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) throw new Error(data.error);
+                    div.textContent = data.description;
+                    div.classList.remove('alert-info', 'alert-danger');
+                    div.classList.add('alert-success');
+                })
+                .catch(error => {
+                    div.textContent = error.message;
+                    div.classList.remove('alert-info');
+                    div.classList.add('alert-danger');
+                });
+        }
+
+        function refreshRelatedProducts() {
+            window.location.href = `product.php?id=<?= $product_id ?>&refresh=${Date.now()}`;
+        }
+
+        const ratingSelect = document.getElementById('rating');
+        const ratingStars = document.querySelectorAll('.rating-preview span');
+        function updateRatingPreview(value) {
+            ratingStars.forEach(star => star.classList.toggle('active', Number(star.dataset.rating) <= Number(value)));
+        }
+        ratingSelect.addEventListener('change', () => updateRatingPreview(ratingSelect.value));
+        updateRatingPreview(ratingSelect.value);
+    </script>
+    <script src="assets/vendor/bootstrap.bundle.min.js"></script>
+</body>
+</html>

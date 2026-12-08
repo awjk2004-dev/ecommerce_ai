@@ -1,0 +1,10 @@
+.env
+.git
+.github
+.vscode
+.idea
+.venv
+__pycache__
+.pytest_cache
+*.sqlite3
+*.log

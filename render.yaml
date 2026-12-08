@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: ecommerce-ai
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_NAME
+        value: ecommerce_ai
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: APP_ENV
+        value: production
+      - key: GEMINI_API_KEY
+        value: ""
+      - key: STRIPE_SECRET_KEY
+        value: ""

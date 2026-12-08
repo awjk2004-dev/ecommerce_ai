@@ -1,0 +1,126 @@
+<?php
+// admin/products.php - إدارة المنتجات
+session_start();
+require_once '../config/database.php';
+verifyCsrf();
+
+if (!isset($_SESSION['user_id']) || ($_SESSION['user_type'] ?? '') !== 'admin') {
+    header('Location: ../login.php');
+    exit;
+}
+
+$conn = getConnection();
+$message = '';
+$error = '';
+$uploadDir = __DIR__ . '/../assets/uploads/';
+if (!is_dir($uploadDir)) {
+    mkdir($uploadDir, 0755, true);
+}
+
+function saveProductImage(array $file, string $uploadDir): ?string {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > 5 * 1024 * 1024) {
+        throw new RuntimeException('الصورة غير صالحة أو أكبر من 5MB.');
+    }
+    $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+    if (!isset($allowed[$mime])) {
+        throw new RuntimeException('الصيغ المسموحة: JPG وPNG وWEBP.');
+    }
+    $filename = bin2hex(random_bytes(12)) . '.' . $allowed[$mime];
+    if (!move_uploaded_file($file['tmp_name'], $uploadDir . $filename)) {
+        throw new RuntimeException('تعذر حفظ الصورة.');
+    }
+    return $filename;
+}
+
+try {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $action = $_POST['action'] ?? '';
+        if ($action === 'save') {
+            $id = intval($_POST['product_id'] ?? 0);
+            $name = trim($_POST['product_name'] ?? '');
+            $description = trim($_POST['description'] ?? '');
+            $price = (float) ($_POST['price'] ?? 0);
+            $quantity = max(0, intval($_POST['quantity'] ?? 0));
+            if ($name === '' || $price < 0) {
+                throw new RuntimeException('اسم المنتج والسعر مطلوبان.');
+            }
+            $image = saveProductImage($_FILES['image'] ?? [], $uploadDir);
+            if ($id > 0) {
+                $stmt = $conn->prepare('SELECT image FROM products WHERE product_id = ?');
+                $stmt->execute([$id]);
+                $oldImage = $stmt->fetchColumn();
+                if ($image) {
+                    $stmt = $conn->prepare('UPDATE products SET product_name = ?, description = ?, price = ?, quantity = ?, image = ? WHERE product_id = ?');
+                    $stmt->execute([$name, $description, $price, $quantity, $image, $id]);
+                    if ($oldImage) @unlink($uploadDir . basename($oldImage));
+                } else {
+                    $stmt = $conn->prepare('UPDATE products SET product_name = ?, description = ?, price = ?, quantity = ? WHERE product_id = ?');
+                    $stmt->execute([$name, $description, $price, $quantity, $id]);
+                }
+                $message = 'تم تعديل المنتج بنجاح.';
+            } else {
+                $stmt = $conn->prepare('INSERT INTO products (product_name, description, price, quantity, image) VALUES (?, ?, ?, ?, ?)');
+                $stmt->execute([$name, $description, $price, $quantity, $image]);
+                $message = 'تمت إضافة المنتج بنجاح.';
+            }
+        } elseif ($action === 'delete') {
+            $id = intval($_POST['product_id'] ?? 0);
+            $stmt = $conn->prepare('SELECT image FROM products WHERE product_id = ?');
+            $stmt->execute([$id]);
+            $image = $stmt->fetchColumn();
+            $stmt = $conn->prepare('DELETE FROM products WHERE product_id = ?');
+            $stmt->execute([$id]);
+            if ($image) @unlink($uploadDir . basename($image));
+            $message = 'تم حذف المنتج.';
+        }
+    }
+} catch (Throwable $e) {
+    $error = $e->getMessage();
+}
+
+$editProduct = null;
+if (isset($_GET['edit'])) {
+    $stmt = $conn->prepare('SELECT * FROM products WHERE product_id = ?');
+    $stmt->execute([intval($_GET['edit'])]);
+    $editProduct = $stmt->fetch();
+}
+$products = $conn->query('SELECT * FROM products ORDER BY created_at DESC')->fetchAll();
+?>
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة المنتجات - متجر AI</title>
+    <link href="../assets/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="../assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar navbar-dark"><div class="container"><a class="navbar-brand fw-bold" href="index.php">لوحة التحكم</a><div><a href="../index.php" class="btn btn-outline-light me-2">المتجر</a><a href="../logout.php" class="btn btn-danger">خروج</a></div></div></nav>
+<main class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4"><div><span class="eyebrow text-muted">Admin workspace</span><h1>إدارة المنتجات</h1></div><a href="index.php" class="btn btn-outline-primary">العودة للوحة</a></div>
+    <?php if ($message): ?><div class="alert alert-success"><?= htmlspecialchars($message) ?></div><?php endif; ?>
+    <?php if ($error): ?><div class="alert alert-danger"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+    <div class="card mb-4"><div class="card-body">
+        <h3><?= $editProduct ? 'تعديل المنتج' : 'إضافة منتج جديد' ?></h3>
+        <form method="POST" enctype="multipart/form-data" class="row g-3">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
+            <input type="hidden" name="action" value="save"><input type="hidden" name="product_id" value="<?= $editProduct['product_id'] ?? 0 ?>">
+            <div class="col-md-6"><label class="form-label">اسم المنتج</label><input class="form-control" name="product_name" required value="<?= htmlspecialchars($editProduct['product_name'] ?? '') ?>"></div>
+            <div class="col-md-3"><label class="form-label">السعر</label><input class="form-control" type="number" step="0.01" min="0" name="price" required value="<?= htmlspecialchars($editProduct['price'] ?? '') ?>"></div>
+            <div class="col-md-3"><label class="form-label">المخزون</label><input class="form-control" type="number" min="0" name="quantity" required value="<?= htmlspecialchars($editProduct['quantity'] ?? 0) ?>"></div>
+            <div class="col-12"><label class="form-label">الوصف</label><textarea class="form-control" name="description" rows="3"><?= htmlspecialchars($editProduct['description'] ?? '') ?></textarea></div>
+            <div class="col-md-8"><label class="form-label">صورة المنتج (JPG, PNG, WEBP - حتى 5MB)</label><input class="form-control" type="file" name="image" accept="image/jpeg,image/png,image/webp"></div>
+            <div class="col-12"><button class="btn btn-primary" type="submit">حفظ المنتج</button><?php if ($editProduct): ?><a href="products.php" class="btn btn-outline-secondary ms-2">إلغاء التعديل</a><?php endif; ?></div>
+        </form>
+    </div></div>
+    <div class="card"><div class="card-body"><h3>المنتجات الحالية</h3><div class="table-responsive"><table class="table align-middle"><thead><tr><th>الصورة</th><th>المنتج</th><th>السعر</th><th>المخزون</th><th>الإجراءات</th></tr></thead><tbody>
+    <?php foreach ($products as $product): ?><tr><td><?php if ($product['image']): ?><img class="admin-product-image" src="../assets/uploads/<?= htmlspecialchars($product['image']) ?>" alt=""><?php else: ?>لا توجد صورة<?php endif; ?></td><td><?= htmlspecialchars($product['product_name']) ?></td><td>$<?= number_format($product['price'], 2) ?></td><td><?= $product['quantity'] ?></td><td><a class="btn btn-sm btn-outline-primary" href="products.php?edit=<?= $product['product_id'] ?>">تعديل</a><form method="POST" class="d-inline" onsubmit="return confirm('حذف هذا المنتج؟');"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="product_id" value="<?= $product['product_id'] ?>"><button class="btn btn-sm btn-outline-danger">حذف</button></form></td></tr><?php endforeach; ?>
+    </tbody></table></div></div></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b4d">
+  <title>متجرنا | تسوّق بذكاء</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="announcement">تسوّق براحة — منتجات مختارة وخدمة موثوقة</div>
+  <header class="site-header sticky-top">
+    <nav class="container navbar navbar-expand-lg">
+      <a class="brand navbar-brand" href="#" data-view="store" aria-label="الصفحة الرئيسية">
+        <span class="brand-mark">م</span><span>متجرنا<span class="brand-dot">.</span></span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="القائمة">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <div class="navbar-nav me-auto align-items-lg-center gap-lg-2">
+          <button class="nav-link active" data-view="store">الرئيسية</button>
+          <button class="nav-link" data-view="orders">طلباتي</button>
+          <button class="nav-link d-none" id="adminNav" data-view="admin">لوحة الإدارة</button>
+          <button class="nav-link d-none" id="accountNav" data-view="account">حسابي</button>
+          <button class="nav-link d-none" id="logoutBtn">تسجيل الخروج</button>
+          <button class="nav-link" id="loginNav" data-bs-toggle="modal" data-bs-target="#authModal">دخول / حساب جديد</button>
+          <button class="cart-button" id="cartNav" data-view="cart">
+            <span aria-hidden="true">🛍</span> السلة <span class="cart-count" id="cartCount">0</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section id="storeView" class="view active">
+      <div class="hero container">
+        <div class="hero-copy">
+          <span class="eyebrow">اختيارات تستحقّها</span>
+          <h1>كل ما تحب،<br><span>في مكان واحد.</span></h1>
+          <p>اكتشف مجموعة مختارة من المنتجات التي تجمع بين الجودة والسعر المناسب.</p>
+          <a class="btn btn-primary btn-lg" href="#catalog">اكتشف المنتجات <span aria-hidden="true">←</span></a>
+        </div>
+        <div class="hero-image" role="img" aria-label="منتجات متجرنا"></div>
+        <div class="hero-badge"><strong>تسوّق</strong><span>بكل سهولة</span></div>
+      </div>
+      <section class="container catalog-section" id="catalog">
+        <div class="section-heading">
+          <div><span class="eyebrow">مختارة لك</span><h2>تصفّح المنتجات</h2></div>
+          <p id="productCount" class="muted small mb-0"></p>
+        </div>
+        <form class="filters row g-2 align-items-end" id="filterForm">
+          <div class="col-12 col-md-4">
+            <label for="searchInput" class="form-label">ابحث عن منتج</label>
+            <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="searchInput" class="form-control" type="search" name="q" placeholder="مثال: سماعات، هاتف..."></div>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="minPrice" class="form-label">السعر من</label><input id="minPrice" class="form-control" name="min_price" type="number" min="0" placeholder="0">
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="maxPrice" class="form-label">السعر إلى</label><input id="maxPrice" class="form-control" name="max_price" type="number" min="0" placeholder="بدون حد">
+          </div>
+          <div class="col-8 col-md-2">
+            <label for="sortSelect" class="form-label">الترتيب</label>
+            <select id="sortSelect" name="sort" class="form-select">
+              <option value="">الأحدث</option><option value="price_asc">السعر: الأقل أولاً</option><option value="price_desc">السعر: الأعلى أولاً</option><option value="name_asc">الاسم</option>
+            </select>
+          </div>
+          <div class="col-4 col-md-2">
+            <div class="form-check stock-check"><input class="form-check-input" id="stockOnly" name="stock" type="checkbox" value="1"><label class="form-check-label" for="stockOnly">المتوفر فقط</label></div>
+          </div>
+        </form>
+        <div id="productGrid" class="product-grid" aria-live="polite"></div>
+        <div id="productEmpty" class="empty-state d-none"><span>⌕</span><h3>لا توجد نتائج</h3><p>جرّب تغيير كلمات البحث أو الفلاتر.</p></div>
+      </section>
+    </section>
+
+    <section id="cartView" class="view container content-view">
+      <div class="section-heading"><div><span class="eyebrow">قبل إتمام الطلب</span><h2>سلة التسوق</h2></div><button class="btn btn-link" id="continueShopping">متابعة التسوق ←</button></div>
+      <div id="cartContent"></div>
+    </section>
+
+    <section id="ordersView" class="view container content-view">
+      <div class="section-heading"><div><span class="eyebrow">سجلّك معنا</span><h2>طلباتي</h2></div></div>
+      <div id="ordersContent"></div>
+    </section>
+
+    <section id="accountView" class="view container content-view">
+      <div class="section-heading"><div><span class="eyebrow">بياناتك</span><h2>حسابي</h2></div></div>
+      <div id="accountContent"></div>
+    </section>
+
+    <section id="adminView" class="view container content-view">
+      <div class="section-heading"><div><span class="eyebrow">إدارة المتجر</span><h2>لوحة التحكم</h2></div></div>
+      <div id="adminSummary" class="summary-grid"></div>
+      <div class="admin-columns">
+        <section class="admin-panel">
+          <div class="panel-heading"><h3>المنتجات</h3><button class="btn btn-primary btn-sm" id="newProductBtn">إضافة منتج +</button></div>
+          <div id="adminProducts"></div>
+        </section>
+        <section class="admin-panel">
+          <div class="panel-heading"><h3>الطلبات</h3><button class="btn btn-outline-primary btn-sm" id="refreshOrders">تحديث</button></div>
+          <div id="adminOrders"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner"><a class="brand" href="#" data-view="store"><span class="brand-mark">م</span><span>متجرنا<span class="brand-dot">.</span></span></a><span>تسوّق أسهل، كل يوم.</span><span>© <span id="currentYear"></span> متجرنا</span></div>
+  </footer>
+
+  <div class="toast-container position-fixed bottom-0 start-0 p-3" id="toastContainer" aria-live="polite"></div>
+  <div class="modal fade" id="authModal" tabindex="-1" aria-labelledby="authTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header"><div><span class="eyebrow">أهلاً بك</span><h2 class="modal-title fs-4" id="authTitle">تسجيل الدخول</h2></div><button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="إغلاق"></button></div>
+      <div class="modal-body">
+        <div class="auth-switch"><button type="button" class="active" data-auth-mode="login">دخول</button><button type="button" data-auth-mode="register">حساب جديد</button></div>
+        <form id="authForm">
+          <label class="form-label d-none" id="nameLabel" for="authName">الاسم</label><input class="form-control mb-3 d-none" id="authName" name="name" autocomplete="name" placeholder="الاسم الكامل">
+          <label class="form-label" for="authEmail">البريد الإلكتروني</label><input class="form-control mb-3" id="authEmail" name="email" type="email" required autocomplete="email" placeholder="name@example.com">
+          <label class="form-label" for="authPassword">كلمة المرور</label><input class="form-control mb-3" id="authPassword" name="password" type="password" required autocomplete="current-password" minlength="6" placeholder="••••••••">
+          <p class="form-error" id="authError" role="alert"></p>
+          <button class="btn btn-primary w-100" id="authSubmit" type="submit">دخول</button>
+        </form>
+      </div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="productModal" tabindex="-1" aria-labelledby="detailTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="detailTitle">تفاصيل المنتج</h2><button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="إغلاق"></button></div><div class="modal-body" id="productDetails"></div></div></div>
+  </div>
+  <div class="modal fade" id="productEditorModal" tabindex="-1" aria-labelledby="editorTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="editorTitle">إضافة منتج</h2><button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="إغلاق"></button></div>
+      <div class="modal-body"><form id="productForm" enctype="multipart/form-data">
+        <input type="hidden" name="id">
+        <label class="form-label" for="productName">اسم المنتج</label><input class="form-control mb-3" id="productName" name="name" required>
+        <div class="d-flex align-items-center justify-content-between"><label class="form-label" for="productDescription">الوصف</label><button class="btn btn-link btn-sm p-0 mb-1" id="improveDescriptionBtn" type="button" disabled>تحسين الوصف بالذكاء الاصطناعي</button></div><textarea class="form-control mb-3" id="productDescription" name="description" rows="3"></textarea>
+        <div class="row"><div class="col-6"><label class="form-label" for="productPrice">السعر</label><input class="form-control mb-3" id="productPrice" name="price" type="number" min="0" step="0.01" required></div><div class="col-6"><label class="form-label" for="productStock">الكمية</label><input class="form-control mb-3" id="productStock" name="stock" type="number" min="0" step="1" value="0"></div></div>
+        <label class="form-label" for="productImage">صورة المنتج</label><input class="form-control mb-3" id="productImage" name="image" type="file" accept="image/*">
+        <p class="form-error" id="productFormError" role="alert"></p><button class="btn btn-primary w-100" type="submit">حفظ المنتج</button>
+      </form></div>
+    </div></div>
+  </div>
+
+  <script src="assets/vendor/bootstrap.bundle.min.js"></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
