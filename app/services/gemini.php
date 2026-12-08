@@ -20,7 +20,7 @@ function callGemini($prompt) {
         return 'AI features are currently unavailable.';
     }
     
-    $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=" . rawurlencode($apiKey);
+    $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" . rawurlencode($apiKey);
     
     $data = [
         "contents" => [

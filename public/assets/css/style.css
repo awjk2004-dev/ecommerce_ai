@@ -220,6 +220,9 @@ footer {
 
 .related-product-image { height: 90px; margin-bottom: .6rem; object-fit: cover; }
 .admin-product-image { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; display: block; }
+.product-specifications .table { min-width: 0; }
+.product-specifications .table th { width: 35%; background: #f1f5f7; color: var(--ink); }
+.product-specifications .table td, .product-specifications .table th { padding: .8rem 1rem; }
 .rating-preview { direction: ltr; font-size: 2rem; letter-spacing: .15rem; color: #d7d9d5; }
 .rating-preview span { cursor: pointer; transition: color .15s ease; }
 .rating-preview span.active { color: #f2b544; }

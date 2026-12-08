@@ -27,6 +27,15 @@ if (!$product) {
     exit;
 }
 
+$stmt = $conn->prepare(
+    'SELECT specification_name, specification_value
+     FROM product_specifications
+     WHERE product_id = ?
+     ORDER BY sort_order, specification_id'
+);
+$stmt->execute([$product_id]);
+$specifications = $stmt->fetchAll();
+
 // Handle a new review submission.
 $review_error = '';
 $review_success = ($_GET['reviewed'] ?? '') === '1';
@@ -103,7 +112,6 @@ $relatedProducts = $stmt->fetchAll();
                         <?php if (!empty($product['image'])): ?>
                             <img src="<?= htmlspecialchars(productImageUrl($product['image'], $product['product_id'])) ?>" onerror="this.onerror=null;this.src='<?= htmlspecialchars(productImageFallback($product['image'], $product['product_id'])) ?>';" class="product-image" alt="<?= htmlspecialchars($product['product_name']) ?>">
                         <?php else: ?><span class="display-1">منتج</span><?php endif; ?>
-                        <h1 class="display-6 mt-2"><?= htmlspecialchars($product['product_name']) ?></h1>
                     </div>
                 </div>
             </div>
@@ -134,6 +142,26 @@ $relatedProducts = $stmt->fetchAll();
                 </div>
             </div>
         </div>
+
+        <?php if ($specifications): ?>
+            <section class="product-specifications card mt-4" aria-labelledby="product-specifications-heading">
+                <div class="card-body">
+                    <h2 class="h4 mb-3" id="product-specifications-heading">مواصفات المنتج</h2>
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle mb-0">
+                            <tbody>
+                                <?php foreach ($specifications as $specification): ?>
+                                    <tr>
+                                        <th scope="row"><?= htmlspecialchars($specification['specification_name'], ENT_QUOTES, 'UTF-8') ?></th>
+                                        <td><?= nl2br(htmlspecialchars($specification['specification_value'], ENT_QUOTES, 'UTF-8')) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        <?php endif; ?>
 
         <hr>
 

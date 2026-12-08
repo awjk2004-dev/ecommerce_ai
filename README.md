@@ -81,6 +81,8 @@ Keep real credentials in `.env` or your hosting provider's secret environment se
 | Check | Coverage | Result |
 |---|---|---|
 | PHP syntax validation | All 19 PHP application files using `php -l` | Passed |
+| Product specification display | Applied the specifications migration locally; verified table rows render for all 8 sample products | Passed |
+| Admin specification editing | Saving and editing specifications through the authenticated admin form | Not performed; requires an admin browser session |
 | Stripe cart binding helper | Stable fingerprint across cart ordering; detects changed quantities and rejects invalid quantities | Passed |
 | Stripe payment replay integration | Database-backed ownership, amount/currency, cart match, and one-time processing | Not performed; requires a configured database and Stripe credentials |
 | Review authentication integration | Anonymous review submission against a live database | Not performed; requires a configured database |
@@ -117,7 +119,7 @@ InfinityFree currently advertises PHP 8.4, MySQL 8.0 / MariaDB 11.4, FTP and onl
 
 `database.sql` contains table definitions and sample data only. It intentionally does not create or select a database, so it can be imported into the database name assigned by the hosting panel.
 
-For an existing installation, also import [`database_migrations/001_stripe_paid_sessions.sql`](./database_migrations/001_stripe_paid_sessions.sql) once. This creates the durable Stripe session ledger used to prevent a paid Checkout Session from creating multiple orders.
+For an existing installation, import the SQL files in `database_migrations/` once and in filename order. They add the durable Stripe payment ledger and structured product specifications. The second migration also backfills specifications for the bundled sample products.
 
 ### 3. Upload the application files
 
@@ -201,3 +203,4 @@ Do not use the Stripe prototype to accept real money. Its payment-to-order assoc
 | `app/services/` | Gemini integration service |
 | `.env` | Local secrets and environment configuration; keep outside the document root and out of Git |
 | `database.sql` | Database schema and sample data |
+| `database_migrations/` | One-time schema and sample-data migrations for existing databases |
