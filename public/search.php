@@ -1,12 +1,12 @@
 <?php
 // search.php - Product search
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
 require_once __DIR__ . '/../app/services/gemini.php';
 
 $conn = getConnection();
 $rawQuery = $_GET['q'] ?? '';
-$query = trim(is_string($rawQuery) ? $rawQuery : '');
+$query = mb_substr(trim(is_string($rawQuery) ? $rawQuery : ''), 0, 100, 'UTF-8');
 
 $products = [];
 $suggestions = '';
@@ -14,12 +14,14 @@ $geminiUsed = false;
 $searchNotice = '';
 
 if (!empty($query)) {
-    $stmt = $conn->prepare("SELECT * FROM products WHERE product_name LIKE ? OR description LIKE ?");
-    $searchTerm = "%$query%";
+    $stmt = $conn->prepare("SELECT * FROM products WHERE product_name LIKE ? OR description LIKE ? LIMIT 40");
+    $searchTerm = '%' . addcslashes($query, '\\%_') . '%';
     $stmt->execute([$searchTerm, $searchTerm]);
     $products = $stmt->fetchAll();
 
-    if (count($products) < 3) {
+    if (count($products) < 3 && isset($_SESSION['user_id'])
+        && !rateLimitIsExceeded('ai_search:' . $_SESSION['user_id'], 20, 3600)) {
+        rateLimitRecord('ai_search:' . $_SESSION['user_id'], 3600);
         $suggestions = suggestSearchKeywords($query);
         if (isGeminiError($suggestions)) {
             $suggestions = '';
@@ -28,13 +30,13 @@ if (!empty($query)) {
             $geminiUsed = $suggestions !== '';
             $newProducts = [];
             foreach (explode(',', $suggestions) as $keyword) {
-                $keyword = trim($keyword);
+                $keyword = mb_substr(trim($keyword), 0, 100, 'UTF-8');
                 if ($keyword === '') {
                     continue;
                 }
 
-                $stmt = $conn->prepare("SELECT * FROM products WHERE product_name LIKE ? OR description LIKE ?");
-                $term = "%$keyword%";
+                $stmt = $conn->prepare("SELECT * FROM products WHERE product_name LIKE ? OR description LIKE ? LIMIT 40");
+                $term = '%' . addcslashes($keyword, '\\%_') . '%';
                 $stmt->execute([$term, $term]);
                 foreach ($stmt->fetchAll() as $result) {
                     $newProducts[$result['product_id']] = $result;
@@ -98,7 +100,7 @@ if (!empty($query)) {
                                     <?php else: ?><span class="display-1">منتج</span><?php endif; ?>
                                 </div>
                                 <h5 class="card-title fw-bold"><?= htmlspecialchars($product['product_name']) ?></h5>
-                                <p class="text-muted small"><?= mb_substr($product['description'], 0, 50) ?>...</p>
+                                <p class="text-muted small"><?= htmlspecialchars(mb_substr((string) $product['description'], 0, 50), ENT_QUOTES, 'UTF-8') ?>...</p>
                                 <p class="fw-bold text-primary fs-4">$<?= number_format($product['price'], 2) ?></p>
                                 <a href="product.php?id=<?= $product['product_id'] ?>" class="btn btn-primary w-100">عرض التفاصيل</a>
                             </div>

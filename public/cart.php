@@ -1,6 +1,6 @@
 <?php
 // cart.php - Shopping cart
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
 $conn = getConnection();
 verifyCsrf();
@@ -12,13 +12,19 @@ if (!isset($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
 }
 
-// Add a product to the cart.
-if (isset($_GET['add'])) {
-    $product_id = intval($_GET['add']);
-    if (isset($_SESSION['cart'][$product_id])) {
-        $_SESSION['cart'][$product_id]++;
-    } else {
-        $_SESSION['cart'][$product_id] = 1;
+$checkoutTarget = !empty(STRIPE_SECRET_KEY) ? 'checkout.php' : 'demo_payment.php';
+$checkoutUnavailable = empty(STRIPE_SECRET_KEY)
+    && (APP_ENV === 'production' || !DEMO_PAYMENT_ENABLED);
+
+// Add a product to the cart (POST + CSRF, verified at the top of this page).
+if (isset($_POST['add'])) {
+    $product_id = filter_var($_POST['add'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($product_id !== false) {
+        if (isset($_SESSION['cart'][$product_id])) {
+            $_SESSION['cart'][$product_id]++;
+        } else {
+            $_SESSION['cart'][$product_id] = 1;
+        }
     }
     header("Location: cart.php");
     exit;
@@ -31,8 +37,15 @@ if (isset($_POST['update_cart'])) {
         http_response_code(400);
         exit('Invalid cart update data.');
     }
-    foreach ($quantities as $product_id => $quantity) {
+    foreach ($quantities as $key => $quantity) {
+        $product_id = filter_var($key, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($product_id === false) {
+            continue;
+        }
         $quantity = intval($quantity);
+        if ($quantity > 999999) {
+            $quantity = 999999;
+        }
         if ($quantity > 0) {
             $_SESSION['cart'][$product_id] = $quantity;
         } else {
@@ -43,75 +56,14 @@ if (isset($_POST['update_cart'])) {
     exit;
 }
 
-// Remove a product from the cart.
-if (isset($_GET['remove'])) {
-    $product_id = intval($_GET['remove']);
-    unset($_SESSION['cart'][$product_id]);
+// Remove a product from the cart (POST + CSRF).
+if (isset($_POST['remove'])) {
+    $product_id = filter_var($_POST['remove'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($product_id !== false) {
+        unset($_SESSION['cart'][$product_id]);
+    }
     header("Location: cart.php");
     exit;
-}
-
-// Complete checkout for signed-in users only.
-if (isset($_POST['checkout'])) {
-    if (empty(STRIPE_SECRET_KEY) && APP_ENV === 'production') {
-        $checkout_error = 'Online payments are not configured.';
-    } else {
-        header('Location: ' . (empty(STRIPE_SECRET_KEY) ? 'demo_payment.php' : 'checkout.php'));
-        exit;
-    }
-}
-
-if (false) {
-    if (!isset($_SESSION['user_id'])) {
-        $checkout_error = 'Please sign in before placing an order.';
-    } elseif (empty($_SESSION['cart'])) {
-        $checkout_error = 'Your cart is empty.';
-    } else {
-        try {
-            $conn->beginTransaction();
-            $ids = array_keys($_SESSION['cart']);
-            $placeholders = implode(',', array_fill(0, count($ids), '?'));
-            $stmt = $conn->prepare("SELECT * FROM products WHERE product_id IN ($placeholders) FOR UPDATE");
-            $stmt->execute($ids);
-            $products = $stmt->fetchAll();
-            $productsById = [];
-            foreach ($products as $product) {
-                $productsById[$product['product_id']] = $product;
-            }
-
-            $total = 0;
-            foreach ($_SESSION['cart'] as $product_id => $quantity) {
-                if (!isset($productsById[$product_id]) || $quantity > $productsById[$product_id]['quantity']) {
-                    throw new RuntimeException('The requested quantity is no longer available.');
-                }
-                $total += $productsById[$product_id]['price'] * $quantity;
-            }
-
-            $stmt = $conn->prepare('INSERT INTO orders (user_id, total_price) VALUES (?, ?)');
-            $stmt->execute([$_SESSION['user_id'], $total]);
-            $order_id = $conn->lastInsertId();
-            $detailStmt = $conn->prepare('INSERT INTO order_details (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)');
-            $stockStmt = $conn->prepare('UPDATE products SET quantity = quantity - ? WHERE product_id = ?');
-            foreach ($_SESSION['cart'] as $product_id => $quantity) {
-                $detailStmt->execute([$order_id, $product_id, $quantity, $productsById[$product_id]['price']]);
-                $stockStmt->execute([$quantity, $product_id]);
-            }
-
-            $conn->commit();
-            $_SESSION['cart'] = [];
-            $checkout_success = 'تم إنشاء الطلب رقم #' . $order_id . ' بنجاح.';
-        } catch (Throwable $e) {
-            if ($conn->inTransaction()) {
-                $conn->rollBack();
-            }
-            $checkout_error = userFacingError(
-                $e,
-                'Cart checkout failed',
-                ['The requested quantity is no longer available.'],
-                'Unable to create the order. Please try again later.'
-            );
-        }
-    }
 }
 
 // Load cart product details.
@@ -196,7 +148,7 @@ if (!empty($_SESSION['cart'])) {
                                     </td>
                                     <td>$<?= number_format($item['subtotal'], 2) ?></td>
                                     <td>
-                                        <a href="cart.php?remove=<?= $item['product']['product_id'] ?>" class="btn btn-danger btn-sm">حذف</a>
+                                        <button type="submit" name="remove" value="<?= (int) $item['product']['product_id'] ?>" formaction="cart.php" class="btn btn-danger btn-sm">حذف</button>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -212,9 +164,16 @@ if (!empty($_SESSION['cart'])) {
                 
                 <div class="d-flex justify-content-between">
                     <button type="submit" name="update_cart" class="btn btn-warning">تحديث السلة</button>
-                    <button type="submit" name="checkout" class="btn btn-success btn-lg">إتمام الطلب</button>
                 </div>
             </form>
+            <?php if ($checkoutUnavailable): ?>
+                <div class="alert alert-warning text-end">Online payments are not configured.</div>
+            <?php else: ?>
+                <form method="POST" action="<?= $checkoutTarget ?>" class="text-end">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                    <button type="submit" name="checkout" class="btn btn-success btn-lg">إتمام الطلب</button>
+                </form>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 

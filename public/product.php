@@ -1,6 +1,6 @@
 <?php
 // product.php - Product details
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
 require_once __DIR__ . '/../app/services/gemini.php';
 verifyCsrf();
@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_review'])) {
         $comment = trim(is_string($_POST['comment'] ?? null) ? $_POST['comment'] : '');
     }
 
-    if ($review_error === '' && ($rating === false || $rating < 1 || $rating > 5 || $comment === '')) {
+    if ($review_error === '' && ($rating === false || $rating < 1 || $rating > 5 || $comment === '' || mb_strlen($comment, 'UTF-8') > 2000)) {
         http_response_code(422);
         $review_error = 'Enter a rating from 1 to 5 and a valid comment.';
     } elseif ($review_error === '') {
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_review'])) {
         // Analyze sentiment using Gemini.
         $sentiment = analyzeSentiment($comment);
         
-        $stmt = $conn->prepare("INSERT INTO reviews (user_id, product_id, rating, comment, sentiment) VALUES (?, ?, ?, ?, ?)");
+        $stmt = $conn->prepare("INSERT INTO reviews (user_id, product_id, rating, comment, sentiment) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE rating = VALUES(rating), comment = VALUES(comment), sentiment = VALUES(sentiment), created_at = NOW()");
         $stmt->execute([$user_id, $product_id, $rating, $comment, $sentiment]);
         
         header("Location: product.php?id=$product_id&reviewed=1");
@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_review'])) {
 }
 
 // Load product reviews.
-$stmt = $conn->prepare("SELECT r.*, u.name FROM reviews r JOIN users u ON r.user_id = u.user_id WHERE r.product_id = ? ORDER BY r.created_at DESC");
+$stmt = $conn->prepare("SELECT r.*, u.name FROM reviews r JOIN users u ON r.user_id = u.user_id WHERE r.product_id = ? ORDER BY r.created_at DESC LIMIT 100");
 $stmt->execute([$product_id]);
 $reviews = $stmt->fetchAll();
 
@@ -128,7 +128,7 @@ $relatedProducts = $stmt->fetchAll();
                 <p>المتبقي: <span class="fw-bold <?= $product['quantity'] > 0 ? 'text-success' : 'text-danger' ?>"><?= $product['quantity'] ?></span> وحدة</p>
                 
                 <?php if ($product['quantity'] > 0): ?>
-                    <a href="cart.php?add=<?= $product['product_id'] ?>" class="btn btn-success btn-lg w-100">أضف للسلة</a>
+                    <form method="POST" action="cart.php"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="add" value="<?= (int) $product['product_id'] ?>"><button type="submit" class="btn btn-success btn-lg w-100">أضف للسلة</button></form>
                 <?php else: ?>
                     <button class="btn btn-secondary btn-lg w-100" disabled>نفذ من المخزون</button>
                 <?php endif; ?>
@@ -268,12 +268,17 @@ $relatedProducts = $stmt->fetchAll();
     </footer>
 
     <script>
+        const csrfToken = <?= json_encode(csrfToken()) ?>;
         function improveDescription(productId) {
             const div = document.getElementById('improvedDescription');
             div.classList.remove('d-none');
             div.textContent = '⏳ جاري تحسين الوصف باستخدام الذكاء الاصطناعي...';
             
-            fetch(`api/improve_description.php?product_id=${productId}`)
+            fetch('api/improve_description.php', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: new URLSearchParams({product_id: productId, csrf_token: csrfToken})
+            })
                 .then(async response => {
                     const data = await response.json().catch(() => null);
                     if (!response.ok || !data || data.error) {

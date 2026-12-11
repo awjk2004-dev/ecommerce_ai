@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/../../app/config/session.php';
 require_once __DIR__ . '/../../app/config/database.php';
 verifyCsrf();
 
@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$orders = $conn->query('SELECT o.*, u.name, u.email FROM orders o JOIN users u ON u.user_id = o.user_id ORDER BY o.order_date DESC')->fetchAll();
+$orders = $conn->query('SELECT o.*, u.name, u.email FROM orders o JOIN users u ON u.user_id = o.user_id ORDER BY o.order_date DESC LIMIT 500')->fetchAll();
 ?>
 <!DOCTYPE html>
 <html dir="rtl" lang="ar">
@@ -47,7 +47,7 @@ $orders = $conn->query('SELECT o.*, u.name, u.email FROM orders o JOIN users u O
 <nav class="navbar navbar-dark">
     <div class="container">
         <a class="navbar-brand fw-bold" href="index.php">لوحة التحكم</a>
-        <div><a href="../index.php" class="btn btn-outline-light me-2">المتجر</a><a href="../logout.php" class="btn btn-danger">خروج</a></div>
+        <div><a href="../index.php" class="btn btn-outline-light me-2">المتجر</a><form method="POST" action="../logout.php" class="d-inline"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>"><button type="submit" class="btn btn-danger">خروج</button></form></div>
     </div>
 </nav>
 <main class="container mt-4 mb-5">

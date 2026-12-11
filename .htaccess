@@ -1,0 +1,8 @@
+# حماية عند ضبط جذر الويب على مجلد المشروع بالخطأ (الإعداد الصحيح: جذر الويب = public)
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "(^\.env(\..*)?$|^database\.sql$)">
+        Require all denied
+    </FilesMatch>
+</IfModule>

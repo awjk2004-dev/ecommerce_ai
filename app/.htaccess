@@ -1,0 +1,4 @@
+# منع أي وصول مباشر من الويب إلى كود وإعدادات التطبيق
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>

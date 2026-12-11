@@ -1,6 +1,6 @@
 <?php
 // payment_success.php - Verify payment and create the order.
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
 require_once __DIR__ . '/../app/services/stripe.php';
 if (!isset($_SESSION['user_id']) || empty(STRIPE_SECRET_KEY)) { header('Location: index.php'); exit; }
@@ -15,7 +15,7 @@ if (!function_exists('curl_init')) {
 }
 $sessionId = $_GET['session_id'];
 $ch = curl_init('https://api.stripe.com/v1/checkout/sessions/' . rawurlencode($sessionId));
-curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . STRIPE_SECRET_KEY], CURLOPT_TIMEOUT => 30]);
+curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . STRIPE_SECRET_KEY], CURLOPT_TIMEOUT => 30, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_CONNECTTIMEOUT => 10]);
 $response = curl_exec($ch);
 $error = curl_error($ch);
 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -94,8 +94,8 @@ if ($existingOrder) {
         $stmt->execute([$_SESSION['user_id'], $totalCents / 100, 'processing']);
         $orderId = $conn->lastInsertId();
         $detail = $conn->prepare('INSERT INTO order_details (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)');
-        $stock = $conn->prepare('UPDATE products SET quantity = quantity - ? WHERE product_id = ?');
-        foreach ($_SESSION['cart'] as $id => $quantity) { $detail->execute([$orderId, $id, $quantity, $products[$id]['price']]); $stock->execute([$quantity, $id]); }
+        $stock = $conn->prepare('UPDATE products SET quantity = quantity - ? WHERE product_id = ? AND quantity >= ?');
+        foreach ($_SESSION['cart'] as $id => $quantity) { $detail->execute([$orderId, $id, $quantity, $products[$id]['price']]); $stock->execute([$quantity, $id, $quantity]); }
         $stmt = $conn->prepare('INSERT INTO stripe_paid_sessions (stripe_session_id, order_id, user_id) VALUES (?, ?, ?)');
         $stmt->execute([$sessionId, $orderId, $_SESSION['user_id']]);
         $conn->commit();

@@ -1,8 +1,10 @@
 <?php
 // checkout.php - Stripe Checkout
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
 require_once __DIR__ . '/../app/services/stripe.php';
+verifyCsrf();
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: cart.php'); exit; }
 if (!isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 if (empty($_SESSION['cart'])) { header('Location: cart.php'); exit; }
 if (empty(STRIPE_SECRET_KEY)) {
@@ -27,13 +29,19 @@ $stmt->execute($ids);
 $products = $stmt->fetchAll();
 $byId = [];
 foreach ($products as $product) { $byId[$product['product_id']] = $product; }
+try {
+    $cartFingerprint = stripeCartFingerprint($_SESSION['cart']);
+} catch (InvalidArgumentException) {
+    http_response_code(409);
+    exit('Your cart contains invalid items. Return to your cart and update it before checkout.');
+}
 $fields = [
     'mode' => 'payment',
     'success_url' => APP_BASE_URL . '/payment_success.php?session_id={CHECKOUT_SESSION_ID}',
     'cancel_url' => APP_BASE_URL . '/cart.php',
     'customer_email' => $_SESSION['user_email'] ?? '',
     'client_reference_id' => (string) $_SESSION['user_id'],
-    'metadata[cart_fingerprint]' => stripeCartFingerprint($_SESSION['cart'])
+    'metadata[cart_fingerprint]' => $cartFingerprint
 ];
 $index = 0;
 foreach ($_SESSION['cart'] as $productId => $quantity) {
@@ -49,7 +57,7 @@ foreach ($_SESSION['cart'] as $productId => $quantity) {
     $index++;
 }
 $ch = curl_init('https://api.stripe.com/v1/checkout/sessions');
-curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_USERPWD => STRIPE_SECRET_KEY . ':', CURLOPT_POSTFIELDS => http_build_query($fields), CURLOPT_TIMEOUT => 30]);
+curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_USERPWD => STRIPE_SECRET_KEY . ':', CURLOPT_POSTFIELDS => http_build_query($fields), CURLOPT_TIMEOUT => 30, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_CONNECTTIMEOUT => 10]);
 $response = curl_exec($ch);
 $error = curl_error($ch);
 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);

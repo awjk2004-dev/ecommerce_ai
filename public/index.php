@@ -1,6 +1,6 @@
 <?php
 // index.php - Home page
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
 $conn = getConnection();
 
@@ -46,7 +46,7 @@ $products = $stmt->fetchAll();
                     <?php if (isset($_SESSION['user_id'])): ?>
                         <li class="nav-item">
                             <span class="navbar-text text-light me-2"><?= htmlspecialchars($_SESSION['user_name'] ?? 'مستخدم') ?></span>
-                            <a href="logout.php" class="btn btn-danger btn-sm">تسجيل خروج</a>
+                            <form method="POST" action="logout.php" class="d-inline"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>"><button type="submit" class="btn btn-danger btn-sm">تسجيل خروج</button></form>
                         </li>
                     <?php else: ?>
                         <li class="nav-item">
@@ -112,11 +112,11 @@ $products = $stmt->fetchAll();
                                     <?php else: ?><span class="display-1">منتج</span><?php endif; ?>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-start gap-2"><h5 class="card-title fw-bold"><?= htmlspecialchars($product['product_name']) ?></h5><span class="product-tag">AI pick</span></div>
-                                <p class="card-text text-muted small"><?= mb_substr($product['description'], 0, 50) ?>...</p>
+                                <p class="card-text text-muted small"><?= htmlspecialchars(mb_substr((string) $product['description'], 0, 50), ENT_QUOTES, 'UTF-8') ?>...</p>
                                 <p class="fw-bold text-primary fs-4">$<?= number_format($product['price'], 2) ?></p>
                                 <div class="d-grid gap-2">
                                     <a href="product.php?id=<?= $product['product_id'] ?>" class="btn btn-outline-primary">عرض التفاصيل</a>
-                                    <a href="cart.php?add=<?= $product['product_id'] ?>" class="btn btn-success">أضف للسلة</a>
+                                    <form method="POST" action="cart.php"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="add" value="<?= (int) $product['product_id'] ?>"><button type="submit" class="btn btn-success w-100">أضف للسلة</button></form>
                                 </div>
                             </div>
                         </div>

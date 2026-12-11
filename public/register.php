@@ -1,6 +1,6 @@
 <?php
 // register.php - Create a new account
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
 verifyCsrf();
 
@@ -14,29 +14,37 @@ $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $name = trim(is_string($_POST['name'] ?? null) ? $_POST['name'] : '');
-    $email = trim(is_string($_POST['email'] ?? null) ? $_POST['email'] : '');
+    $email = mb_strtolower(trim(is_string($_POST['email'] ?? null) ? $_POST['email'] : ''), 'UTF-8');
     $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
     $confirm_password = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
-    
+    $registerRateKey = 'register:' . clientIpAddress();
+
     if (empty($name) || empty($email) || empty($password)) {
         $error = 'Please complete all required fields.';
+    } elseif (mb_strlen($name, 'UTF-8') < 2 || mb_strlen($name, 'UTF-8') > 100
+        || filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email, 'UTF-8') > 100) {
+        $error = 'Please provide a valid name and email address.';
     } elseif ($password !== $confirm_password) {
         $error = 'The passwords do not match.';
-    } elseif (strlen($password) < 6) {
-        $error = 'The password must be at least 6 characters long.';
+    } elseif (strlen($password) < 10) {
+        $error = 'The password must be at least 10 characters long.';
+    } elseif (rateLimitIsExceeded($registerRateKey, 5, 3600)) {
+        http_response_code(429);
+        $error = 'Too many registration attempts. Please try again later.';
     } else {
         $conn = getConnection();
-        
-        // Check whether the email address is already registered.
+
+        // Check whether the email address is already registered (generic message, no enumeration).
         $stmt = $conn->prepare("SELECT * FROM users WHERE email = ?");
         $stmt->execute([$email]);
         if ($stmt->fetch()) {
-            $error = 'An account with this email address already exists.';
+            $error = 'Unable to complete registration. Please check your details and try again.';
         } else {
             // Hash the password and create the user.
             $hashed_password = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $conn->prepare("INSERT INTO users (name, email, password, user_type) VALUES (?, ?, ?, 'customer')");
             if ($stmt->execute([$name, $email, $hashed_password])) {
+                rateLimitRecord($registerRateKey, 3600);
                 $success = '✅ تم إنشاء الحساب بنجاح! يمكنك تسجيل الدخول الآن';
             } else {
                 $error = 'Unable to create your account. Please try again later.';
@@ -82,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">كلمة المرور</label>
-                                <input type="password" name="password" class="form-control" placeholder="********" required minlength="6">
+                                <input type="password" name="password" class="form-control" placeholder="********" required minlength="10">
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">تأكيد كلمة المرور</label>

@@ -1,0 +1,8 @@
+# مجلد رفع الصور: منع تنفيذ أي سكربت داخل المجلد مهما كان الإعداد، ومنع الفهرسة
+Options -ExecCGI -Indexes
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "\.(php[0-9]*|phtml|phar|cgi|pl|asp|aspx|shtml|shtm|htaccess)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>

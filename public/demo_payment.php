@@ -1,8 +1,8 @@
 <?php
 // demo_payment.php - Development-only demo checkout
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
-if (APP_ENV === 'production') {
+if (!DEMO_PAYMENT_ENABLED || APP_ENV === 'production') {
     http_response_code(403);
     exit('Demo payments are available in development only.');
 }
@@ -26,8 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['demo_pay'])) {
         $stmt->execute([$_SESSION['user_id'], $total]);
         $orderId = $conn->lastInsertId();
         $detail = $conn->prepare('INSERT INTO order_details (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)');
-        $stock = $conn->prepare('UPDATE products SET quantity = quantity - ? WHERE product_id = ?');
-        foreach ($_SESSION['cart'] as $id => $quantity) { $detail->execute([$orderId, $id, $quantity, $products[$id]['price']]); $stock->execute([$quantity, $id]); }
+        $stock = $conn->prepare('UPDATE products SET quantity = quantity - ? WHERE product_id = ? AND quantity >= ?');
+        foreach ($_SESSION['cart'] as $id => $quantity) { $detail->execute([$orderId, $id, $quantity, $products[$id]['price']]); $stock->execute([$quantity, $id, $quantity]); }
         $conn->commit();
         $_SESSION['cart'] = [];
         header('Location: orders.php?paid=1&order=' . $orderId);

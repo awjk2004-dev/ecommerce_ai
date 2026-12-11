@@ -2,7 +2,12 @@
 
 // Add a product to the cart through AJAX.
 function addToCart(productId) {
-    fetch(`cart.php?add=${productId}`)
+    const csrfToken = document.querySelector('input[name="csrf_token"]')?.value || '';
+    fetch('cart.php', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({add: productId, csrf_token: csrfToken})
+    })
         .then(response => {
             if (!response.ok) {
                 throw new Error('Cart request failed');

@@ -1,0 +1,8 @@
+# حجب ملفات حساسة إن وُجدت داخل جذر الويب بالخطأ، ومنع فهرسة المجلدات
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "(^\.env(\..*)?$|^database\.sql$|^test-db\.php$)">
+        Require all denied
+    </FilesMatch>
+</IfModule>

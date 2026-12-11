@@ -1,6 +1,6 @@
 <?php
 // admin/index.php - Admin dashboard
-session_start();
+require_once __DIR__ . '/../../app/config/session.php';
 require_once __DIR__ . '/../../app/config/database.php';
 
 // Verify administrator access.
@@ -42,7 +42,7 @@ $recentOrders = $stmt->fetchAll();
                 <a href="products.php" class="btn btn-outline-light me-2">إدارة المنتجات</a>
                 <a href="orders.php" class="btn btn-outline-light me-2">تتبع الطلبات</a>
                 <a href="../index.php" class="btn btn-outline-light me-2">المتجر</a>
-                <a href="../logout.php" class="btn btn-danger">خروج</a>
+                <form method="POST" action="../logout.php" class="d-inline"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>"><button type="submit" class="btn btn-danger">خروج</button></form>
             </div>
         </div>
     </nav>
@@ -182,7 +182,7 @@ $recentOrders = $stmt->fetchAll();
                                         <td>$<?= number_format($order['total_price'], 2) ?></td>
                                         <td>
                                             <span class="badge <?= $order['status'] == 'delivered' ? 'bg-success' : ($order['status'] == 'pending' ? 'bg-warning' : 'bg-primary') ?>">
-                                                <?= $order['status'] ?>
+                                                <?= htmlspecialchars($order['status'], ENT_QUOTES, 'UTF-8') ?>
                                             </span>
                                         </td>
                                     </tr>
@@ -205,8 +205,8 @@ $recentOrders = $stmt->fetchAll();
     <script src="../assets/vendor/bootstrap.bundle.min.js"></script>
     <script src="../assets/vendor/chart.umd.min.js"></script>
     <script>
-        new Chart(document.getElementById('ordersChart'), { type: 'doughnut', data: { labels: <?= json_encode(array_keys($salesByStatus), JSON_UNESCAPED_UNICODE) ?>, datasets: [{ data: <?= json_encode(array_values($salesByStatus)) ?>, backgroundColor: ['#147d78', '#e86a4a', '#f2b544', '#17212b'] }] }, options: { responsive: true, plugins: { legend: { position: 'bottom' } } } });
-        new Chart(document.getElementById('productsChart'), { type: 'bar', data: { labels: <?= json_encode(array_column($topProducts, 'product_name'), JSON_UNESCAPED_UNICODE) ?>, datasets: [{ label: 'الوحدات المباعة', data: <?= json_encode(array_map('intval', array_column($topProducts, 'sold'))) ?>, backgroundColor: '#147d78', borderRadius: 6 }] }, options: { responsive: true, indexAxis: 'y', plugins: { legend: { display: false } } } });
+        new Chart(document.getElementById('ordersChart'), { type: 'doughnut', data: { labels: <?= json_encode(array_keys($salesByStatus), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, datasets: [{ data: <?= json_encode(array_values($salesByStatus)) ?>, backgroundColor: ['#147d78', '#e86a4a', '#f2b544', '#17212b'] }] }, options: { responsive: true, plugins: { legend: { position: 'bottom' } } } });
+        new Chart(document.getElementById('productsChart'), { type: 'bar', data: { labels: <?= json_encode(array_column($topProducts, 'product_name'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, datasets: [{ label: 'الوحدات المباعة', data: <?= json_encode(array_map('intval', array_column($topProducts, 'sold'))) ?>, backgroundColor: '#147d78', borderRadius: 6 }] }, options: { responsive: true, indexAxis: 'y', plugins: { legend: { display: false } } } });
     </script>
 </body>
 </html>

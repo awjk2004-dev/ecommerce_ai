@@ -1,6 +1,6 @@
 <?php
 // orders.php - Customer orders
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');
@@ -28,7 +28,7 @@ $statuses = ['pending' => 'تم الاستلام', 'processing' => 'قيد ال�
     <link href="assets/vendor/bootstrap.min.css" rel="stylesheet"><link href="assets/css/style.css" rel="stylesheet">
 </head>
 <body>
-<nav class="navbar navbar-dark"><div class="container"><a class="navbar-brand fw-bold" href="index.php">متجر AI</a><div><a href="cart.php" class="btn btn-outline-light me-2">السلة</a><a href="logout.php" class="btn btn-danger">خروج</a></div></div></nav>
+<nav class="navbar navbar-dark"><div class="container"><a class="navbar-brand fw-bold" href="index.php">متجر AI</a><div><a href="cart.php" class="btn btn-outline-light me-2">السلة</a><form method="POST" action="logout.php" class="d-inline"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>"><button type="submit" class="btn btn-danger">خروج</button></form></div></div></nav>
 <main class="container mt-4 mb-5">
     <section class="page-heading"><span class="eyebrow text-muted">حسابي</span><h1>طلباتي</h1><p>تابع حالة مشترياتك وتفاصيلها.</p></section>
     <?php if (isset($_GET['paid'])): ?><div class="alert alert-success">تم الدفع التجريبي بنجاح وإنشاء الطلب #<?= htmlspecialchars($_GET['order'] ?? '') ?>.</div><?php endif; ?>

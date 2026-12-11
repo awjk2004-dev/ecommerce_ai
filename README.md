@@ -152,7 +152,7 @@ account-root/
 - Upload the **contents** of the local `public/` directory into the hosting document root. Do not place the `public/` directory itself inside `htdocs/`.
 - Upload `app/` beside the document root, not inside a publicly accessible directory.
 - Prepare `.env` from `.env.example` on your computer, then upload `.env` beside `app/` (outside the document root). Do not upload `.env` into the document root.
-- Do not upload `.git/`, `.venv/`, local database files, or development-only files. `database.sql` is only needed for importing through phpMyAdmin.
+- Do not upload `.git/`, `.venv/`, local database files, or development-only files. `database.sql` is only needed for importing through phpMyAdmin. Never upload a local `test-db.php` diagnostic file, and do not deploy `public/demo_payment.php` to production.
 
 The application expects `app/` and `.env` to be readable by PHP while remaining outside the web document root. If your FTP/File Manager account does not allow access to the parent of `htdocs/`, stop before placing secrets or application config in a public folder; use a private directory supported by the host or ask for help adapting the deployment layout.
 
@@ -166,12 +166,13 @@ DB_USER=the-database-username-from-your-panel
 DB_PASS=your-database-password
 DB_NAME=the-database-name-from-your-panel
 APP_ENV=production
+DEMO_PAYMENT_ENABLED=false
 APP_BASE_URL=https://your-site.example
 GEMINI_API_KEY=
 STRIPE_SECRET_KEY=
 ```
 
-Keep `APP_ENV=production`; this disables demo payment. Set `APP_BASE_URL` to your public HTTPS site origin if configuring Stripe. Add a Gemini key only if you need AI features and the host permits outbound API requests. Never put API keys in JavaScript, HTML, or public files.
+Keep `APP_ENV=production` and `DEMO_PAYMENT_ENABLED=false`; this disables demo payment. Set `APP_BASE_URL` to your public HTTPS site origin if configuring Stripe. Add a Gemini key only if you need AI features and the host permits outbound API requests. Never put API keys in JavaScript, HTML, or public files.
 
 ### 5. Create the administrator account
 

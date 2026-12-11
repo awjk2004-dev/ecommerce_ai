@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- Users
 CREATE TABLE IF NOT EXISTS users (
     user_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -6,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
     password VARCHAR(255) NOT NULL,
     user_type ENUM('customer', 'admin') DEFAULT 'customer',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Products
 CREATE TABLE IF NOT EXISTS products (
@@ -17,7 +19,7 @@ CREATE TABLE IF NOT EXISTS products (
     quantity INT DEFAULT 0,
     image VARCHAR(255),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS product_specifications (
     specification_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -27,7 +29,7 @@ CREATE TABLE IF NOT EXISTS product_specifications (
     sort_order INT UNSIGNED NOT NULL DEFAULT 0,
     UNIQUE KEY uq_product_specification (product_id, specification_name),
     FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Orders
 CREATE TABLE IF NOT EXISTS orders (
@@ -37,14 +39,14 @@ CREATE TABLE IF NOT EXISTS orders (
     total_price DECIMAL(10,2),
     status ENUM('pending', 'processing', 'shipped', 'delivered') DEFAULT 'pending',
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS stripe_paid_sessions (
     stripe_session_id VARCHAR(255) PRIMARY KEY,
     order_id INT NOT NULL UNIQUE,
     user_id INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Order details
 CREATE TABLE IF NOT EXISTS order_details (
@@ -55,7 +57,7 @@ CREATE TABLE IF NOT EXISTS order_details (
     price DECIMAL(10,2),
     FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Reviews
 CREATE TABLE IF NOT EXISTS reviews (
@@ -66,13 +68,12 @@ CREATE TABLE IF NOT EXISTS reviews (
     comment TEXT,
     sentiment ENUM('positive', 'neutral', 'negative') DEFAULT 'neutral',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_user_product_review (user_id, product_id),
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Add a sample customer account.
-INSERT INTO users (name, email, password, user_type) VALUES 
-('Ahmed Ali', 'ahmed@email.com', '$2y$10$sFm4yIMeTp6EUsnpDcjSzenspDD/2xVUL0ElF5EusUxYUVIJIbwoC', 'customer');
+-- No sample user account is seeded (create accounts through the registration page).
 
 -- Add sample products.
 INSERT INTO products (product_name, description, price, quantity, image) VALUES
@@ -115,10 +116,3 @@ UNION ALL SELECT product_id, 'الاتصال', 'لاسلكي', 1 FROM products W
 UNION ALL SELECT product_id, 'مقاومة العرق', 'مدعومة', 2 FROM products WHERE product_name = 'سماعة أذن AirPods'
 UNION ALL SELECT product_id, 'عمر البطارية', '24 ساعة', 3 FROM products WHERE product_name = 'سماعة أذن AirPods';
 
--- Add sample reviews.
-INSERT INTO reviews (user_id, product_id, rating, comment, sentiment) VALUES
-(1, 1, 5, 'منتج ممتاز وسريع جداً، أنصح به بشدة', 'positive'),
-(1, 1, 4, 'جيد لكن سعره مرتفع قليلاً', 'positive'),
-(1, 2, 5, 'أفضل هاتف استخدمته حتى الآن', 'positive'),
-(1, 3, 3, 'الساعة جيدة ولكن البطارية ضعيفة', 'neutral'),
-(1, 4, 2, 'الصوت جيد ولكن العزل ليس ممتازاً', 'negative');

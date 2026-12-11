@@ -25,6 +25,20 @@ set_exception_handler(static function (Throwable $error): void {
         . '<p>An unexpected error occurred. Please try again later.</p></main></html>';
 });
 
+// Security headers for web requests.
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header_remove('X-Powered-By');
+    $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || (($_SERVER['SERVER_PORT'] ?? '') === '443' || ($_SERVER['SERVER_PORT'] ?? '') === 443);
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://images.unsplash.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+    if ($isHttps) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}
+
 $envFile = dirname(__DIR__, 2) . '/.env';
 if (is_file($envFile)) {
     foreach (file($envFile, FILE_IGNORE_NEW_LINES) as $line) {
@@ -62,6 +76,10 @@ define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') !== false ? getenv('GEMINI_API
 define('STRIPE_SECRET_KEY', getenv('STRIPE_SECRET_KEY') !== false ? getenv('STRIPE_SECRET_KEY') : '');
 define('APP_BASE_URL', rtrim(getenv('APP_BASE_URL') !== false ? getenv('APP_BASE_URL') : '', '/'));
 define('APP_ENV', getenv('APP_ENV') !== false ? getenv('APP_ENV') : 'production');
+define('DEMO_PAYMENT_ENABLED', filter_var(
+    getenv('DEMO_PAYMENT_ENABLED') !== false ? getenv('DEMO_PAYMENT_ENABLED') : 'false',
+    FILTER_VALIDATE_BOOLEAN
+));
 
 function userFacingError(Throwable $error, string $context, array $expectedMessages, string $fallback): string {
     if (!($error instanceof PDOException) && in_array($error->getMessage(), $expectedMessages, true)) {
@@ -74,7 +92,7 @@ function userFacingError(Throwable $error, string $context, array $expectedMessa
 
 function csrfToken() {
     if (session_status() !== PHP_SESSION_ACTIVE) {
-        session_start();
+        require_once __DIR__ . '/session.php';
     }
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -85,9 +103,84 @@ function csrfToken() {
 function verifyCsrf() {
     $sessionToken = $_SESSION['csrf_token'] ?? '';
     $requestToken = $_POST['csrf_token'] ?? '';
+    if (!is_string($sessionToken) || !is_string($requestToken)) {
+        $sessionToken = is_string($sessionToken) ? $sessionToken : '';
+        $requestToken = '';
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && (empty($sessionToken) || empty($requestToken) || !hash_equals($sessionToken, $requestToken))) {
         http_response_code(403);
         exit('Your session expired or this request could not be verified. Reload the page and try again.');
+    }
+}
+
+function clientIpAddress(): string {
+    $addr = $_SERVER['REMOTE_ADDR'] ?? '';
+    return is_string($addr) && $addr !== '' ? $addr : 'unknown';
+}
+
+// File-based sliding-window rate limiter (single-server; fails open on I/O errors).
+function rateLimitFilePath(string $key): string {
+    $dir = sys_get_temp_dir() . '/ecommerce_ai_rate_limits';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    return $dir . '/' . hash('sha256', $key) . '.json';
+}
+
+function rateLimitIsExceeded(string $key, int $max, int $windowSeconds): bool {
+    $path = rateLimitFilePath($key);
+    if (!is_file($path)) {
+        return false;
+    }
+    $data = json_decode((string) @file_get_contents($path), true);
+    if (!is_array($data)) {
+        return false;
+    }
+    $cutoff = time() - $windowSeconds;
+    $recent = 0;
+    foreach ($data as $ts) {
+        if (is_int($ts) && $ts > $cutoff) {
+            $recent++;
+        }
+    }
+    return $recent >= $max;
+}
+
+function rateLimitRecord(string $key, int $windowSeconds = 3600): void {
+    $path = rateLimitFilePath($key);
+    $fh = @fopen($path, 'c+');
+    if ($fh === false) {
+        error_log('Rate limiter storage unavailable.');
+        return;
+    }
+    try {
+        flock($fh, LOCK_EX);
+        rewind($fh);
+        $data = json_decode(stream_get_contents($fh), true);
+        $cutoff = time() - $windowSeconds;
+        $recent = [];
+        if (is_array($data)) {
+            foreach ($data as $ts) {
+                if (is_int($ts) && $ts > $cutoff) {
+                    $recent[] = $ts;
+                }
+            }
+        }
+        $recent[] = time();
+        rewind($fh);
+        ftruncate($fh, 0);
+        fwrite($fh, json_encode($recent));
+        fflush($fh);
+    } finally {
+        flock($fh, LOCK_UN);
+        fclose($fh);
+    }
+}
+
+function rateLimitClear(string $key): void {
+    $path = rateLimitFilePath($key);
+    if (is_file($path)) {
+        @unlink($path);
     }
 }
 

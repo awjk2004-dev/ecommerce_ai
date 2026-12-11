@@ -1,6 +1,6 @@
 <?php
 // login.php - Sign in
-session_start();
+require_once __DIR__ . '/../app/config/session.php';
 require_once __DIR__ . '/../app/config/database.php';
 verifyCsrf();
 
@@ -13,17 +13,26 @@ if (isset($_SESSION['user_id'])) {
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $email = trim(is_string($_POST['email'] ?? null) ? $_POST['email'] : '');
+    $email = mb_strtolower(trim(is_string($_POST['email'] ?? null) ? $_POST['email'] : ''), 'UTF-8');
     $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
-    
-    if (!empty($email) && !empty($password)) {
+    $rateKey = 'login:' . clientIpAddress() . ':' . $email;
+
+    if (!empty($email) && !empty($password) && rateLimitIsExceeded($rateKey, 5, 900)) {
+        http_response_code(429);
+        $error = 'Too many failed sign-in attempts. Please try again later.';
+    } elseif (!empty($email) && !empty($password)) {
         $conn = getConnection();
         $stmt = $conn->prepare("SELECT * FROM users WHERE email = ?");
         $stmt->execute([$email]);
         $user = $stmt->fetch();
-        
-        if ($user && password_verify($password, $user['password'])) {
+
+        // Always run bcrypt verification (dummy hash when user is absent) to equalize timing.
+        $hash = $user['password'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
+        $verified = password_verify($password, $hash);
+        if ($user && $verified) {
+            rateLimitClear($rateKey);
             session_regenerate_id(true);
+            unset($_SESSION['csrf_token']);
             $_SESSION['user_id'] = $user['user_id'];
             $_SESSION['user_name'] = $user['name'];
             $_SESSION['user_email'] = $user['email'];
@@ -36,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             }
             exit;
         } else {
+            rateLimitRecord($rateKey, 900);
             $error = 'The email address or password is incorrect.';
         }
     } else {
