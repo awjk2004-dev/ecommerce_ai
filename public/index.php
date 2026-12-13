@@ -148,7 +148,7 @@ $products = $stmt->fetchAll();
     <!-- Footer -->
     <footer class="bg-dark text-light text-center py-3 mt-5">
         <div class="container">
-            <p class="mb-0">© 2024 متجر الذكاء الاصطناعي - مشروع تخرج</p>
+            <p class="mb-0">© <?= date('Y') ?> متجر الذكاء الاصطناعي - مشروع تخرج</p>
         </div>
     </footer>
 
